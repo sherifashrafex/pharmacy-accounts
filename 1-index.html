@@ -386,8 +386,18 @@ button.del.ed:hover{background:var(--gl);color:var(--g)}
 .fchips button.on{background:var(--gl);border-color:color-mix(in srgb,var(--g) 30%,transparent);color:var(--g);font-weight:700}
 .dd{position:relative;flex:none}
 .printActions{display:inline-flex;align-items:stretch;gap:0}
-.printActions #pdfBtn{border-radius:var(--rs) 0 0 var(--rs)}
-.printActions .printMore{border-radius:0 var(--rs) var(--rs) 0;padding-left:9px;padding-right:9px}
+.printActions>button{border-radius:0;box-shadow:0 1px 2px color-mix(in srgb,var(--g) 22%,transparent)}
+.printActions>button:first-child{border-start-start-radius:var(--rs);border-end-start-radius:var(--rs)}
+.printActions>button:nth-of-type(2){
+  border:0;padding:0;min-width:34px;font-size:11px;line-height:1;color:var(--onG);
+  border-start-end-radius:var(--rs);border-end-end-radius:var(--rs);
+  background:linear-gradient(180deg,color-mix(in srgb,var(--g2) 86%,#000),color-mix(in srgb,var(--g) 86%,#000));
+  border-inline-start:1px solid color-mix(in srgb,var(--onG) 26%,transparent);
+}
+.printActions:hover>button{filter:brightness(1.06)}
+/* على شاشة فيها زرار أساسي تاني (زي «حفظ» في نموذج الإدخال) الزرار هنا ثانوي */
+.printActions.quiet>button{background:var(--card);color:var(--ink);box-shadow:none;border:1px solid var(--line)}
+.printActions.quiet>button:nth-of-type(2){background:var(--hov);color:var(--ink);border-inline-start:0}
 .ddm{
   display:none;position:absolute;top:calc(100% + 6px);left:0;min-width:190px;z-index:40;
   background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:6px;
@@ -808,6 +818,16 @@ body.has-banner .topbar{top:var(--bkH,52px)}
 
   function parseJson(text) { try { return JSON.parse(text); } catch (e) { return null; } }
 
+  // Google/Microsoft put the real reason in the response body. Keep a short copy so the app
+  // can show it instead of a bare status code (a wrong `fields` param looks identical to a
+  // permissions problem otherwise).
+  function apiMessage(res) {
+    var j = parseJson(res && res.text);
+    var e = j && j.error;
+    var m = e && (e.message || (typeof e === 'string' ? e : ''));
+    return m ? (' - ' + String(m).slice(0, 140)) : '';
+  }
+
   function headerOf(res, name) {
     var h = res && res.headers;
     if (!h) return null;
@@ -951,7 +971,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   };
 
   GoogleDrive.prototype._q = function (q) {
-    return this.base + '/files?spaces=drive&fields=' + encodeURIComponent('files(id,name,eTag,createdTime,modifiedTime,mimeType)') +
+    return this.base + '/files?spaces=drive&fields=' + encodeURIComponent('files(id,name,version,createdTime,modifiedTime,mimeType)') +
       '&q=' + encodeURIComponent(q);
   };
 
@@ -968,7 +988,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
       body: body, headers: { 'Content-Type': 'application/json' }
     });
     var cj = parseJson(c.text);
-    if (!cj || !cj.id) throw SyncError('graph', 'could not create the Drive folder', c);
+    if (!cj || !cj.id) throw SyncError('graph', 'could not create the Drive folder' + apiMessage(c), c);
     this._folderId = cj.id;
     return this._folderId;
   };
@@ -986,7 +1006,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
 
   GoogleDrive.prototype.meta = async function (name) {
     var f = await this._find(name);
-    return f ? { id: f.id, eTag: f.eTag, name: f.name, modified: f.modifiedTime } : null;
+    return f ? { id: f.id, eTag: f.version, name: f.name, modified: f.modifiedTime } : null;
   };
 
   GoogleDrive.prototype.read = async function (name) {
@@ -995,7 +1015,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     var r = await this._do('GET', this.base + '/files/' + encodeURIComponent(f.id) + '?alt=media');
     if (r.status === 404) return null;
     if (r.status >= 400) throw SyncError(r.status === 401 ? 'auth' : 'graph', 'read HTTP ' + r.status, r);
-    return { text: r.text, eTag: f.eTag };
+    return { text: r.text, eTag: f.version };
   };
 
   // Multipart create: metadata + content in one request.
@@ -1005,12 +1025,12 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     var meta = JSON.stringify({ name: name, parents: [fid], mimeType: 'application/json' });
     var body = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta +
       '\r\n--' + boundary + '\r\nContent-Type: application/json\r\n\r\n' + text + '\r\n--' + boundary + '--\r\n';
-    var r = await this._do('POST', this.upload + '/files?uploadType=multipart&fields=id,name,eTag', {
+    var r = await this._do('POST', this.upload + '/files?uploadType=multipart&fields=id,name,version', {
       body: body, headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }
     });
-    if (r.status >= 400) return { status: r.status, item: null };
+    if (r.status >= 400) return { status: r.status, item: null, error: apiMessage(r) };
     var j = parseJson(r.text);
-    return { status: r.status, item: j ? { eTag: j.eTag, id: j.id } : null };
+    return { status: r.status, item: j ? { eTag: j.version, id: j.id } : null };
   };
 
   GoogleDrive.prototype.write = async function (name, text, o) {
@@ -1021,14 +1041,17 @@ body.has-banner .topbar{top:var(--bkH,52px)}
       return await this._create(name, text);
     }
     if (!f) return { status: 404, item: null };
+    // Drive v3 files carry no ETag, so If-Match is not available here. `version` is the
+    // revision counter; _find() above just read it, so a mismatch means the file moved
+    // since the caller last saw it and the engine must keep both copies.
+    if (o.ifMatch != null && String(f.version) !== String(o.ifMatch)) return { status: 412, item: null };
     var headers = { 'Content-Type': 'application/json' };
-    if (o.ifMatch) headers['If-Match'] = o.ifMatch;
-    var r = await this._do('PATCH', this.upload + '/files/' + encodeURIComponent(f.id) + '?uploadType=media&fields=id,name,eTag', {
+    var r = await this._do('PATCH', this.upload + '/files/' + encodeURIComponent(f.id) + '?uploadType=media&fields=id,name,version', {
       body: text, headers: headers
     });
-    if (r.status >= 400) return { status: r.status, item: null };
+    if (r.status >= 400) return { status: r.status, item: null, error: apiMessage(r) };
     var j = parseJson(r.text);
-    return { status: r.status, item: j ? { eTag: j.eTag, id: j.id } : null };
+    return { status: r.status, item: j ? { eTag: j.version, id: j.id } : null };
   };
 
   /* ------------------------------------------------------------ sync engine */
@@ -1178,7 +1201,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
       if (meta) return await this._reconcile(text, h, this.getState() || {}, meta, (depth || 0) + 1);
       throw SyncError('graph', 'create raced and the file vanished');
     }
-    if (r.status >= 400) throw SyncError('graph', 'create HTTP ' + r.status, r);
+    if (r.status >= 400) throw SyncError('graph', 'create HTTP ' + r.status + (r.error || ''), r);
     this._saved(r, h);
     return this._done('push');
   };
@@ -1191,7 +1214,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
       if (st.hash === h) return this._done('none');           // nothing changed anywhere
       var r = await this.drive.write(this.name, text, { ifMatch: st.etag });
       if (r.status === 412) return await this._conflict(text, h, depth);   // someone wrote in between
-      if (r.status >= 400) throw SyncError('graph', 'push HTTP ' + r.status, r);
+      if (r.status >= 400) throw SyncError('graph', 'push HTTP ' + r.status + (r.error || ''), r);
       this._saved(r, h);
       return this._done('push');
     }
@@ -1817,7 +1840,7 @@ function renderMain(){
  h+='<div class="card"><div class="tabs np" id="aTabs">'+tabs.map(function(x){return '<button data-tab="'+x[0]+'" class="'+(tab===x[0]?'on':'')+'">'+x[1]+'</button>'}).join('')+'</div>';
  var viewFilter=tab==='mo'?'':'<label class="f">عرض<select id="aFilter">'+(tab==='st'?[['all','كل الحركات'],['pay','الدفع فقط']]:[['inv','الفواتير'],['ret','المرتجعات']]).map(function(x){return '<option value="'+x[0]+'"'+((tab==='st'?statementKind:listKind)===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></label>';
  var dates=tab==='mo'?'':'<div class="f"><label for="from">من تاريخ<small class="wd">'+dayName(from)+'</small></label><input class="en dt" inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" id="from" value="'+from+'"></div><div class="f"><label for="to">إلى تاريخ<small class="wd">'+dayName(to)+'</small></label><input class="en dt" inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" id="to" value="'+to+'"></div><button class="sec" id="clr">كل الفترة</button>';
- h+='<div class="np accountTools">'+viewFilter+dates+printMenu('aTools','xlsx','wa')+'</div>';
+ h+='<div class="np accountTools">'+viewFilter+dates+printMenu('aTools','xlsx','wa',true)+'</div>';
  var aTitle=tab==='mo'?'التقرير الشهري':tab==='docs'?(listKind==='inv'?'الفواتير':'المرتجعات'):(statementKind==='pay'?'الدفع':'كشف حساب');
  h+='<div class="pr"><h1>'+aTitle+': '+esc(a.name)+'</h1>'+(tab==='mo'?'':'<div>الفترة: '+(from||'البداية')+' إلى '+(to||today())+'</div>')+'<div>تاريخ الطباعة: '+today()+'</div><div>الرصيد الحالي: <b>'+fmt(Math.abs(t.b))+'</b>'+(t.b<0?' (لصالحك)':'')+(o?'':' | المتأخرات: '+fmt(ag0.arrears))+'</div><br></div>';
  h+=tab==='mo'?monthlyHtml(a):tab==='docs'?listOf(a,listKind):statementKind==='pay'?listOf(a,'pay'):statement(a);
@@ -1986,7 +2009,7 @@ function renderHome(m){
  var bar='<div class="hbar np"><div class="tabs" style="margin:0"><button data-htab="co" class="'+(htab==='co'?'on':'')+'">الموردين<span class="cnt num">'+sups().length+'</span></button><button data-htab="ot" class="'+(htab==='ot'?'on':'')+'">حسابات أخرى<span class="cnt num">'+oths().length+'</span></button></div><div class="qacts" id="qaBar"><button data-qt="inv">+ فاتورة</button><button data-qt="pay" class="sec">+ دفع</button><button class="sec" data-addacc="'+(o?'oth':'sup')+'">'+(o?'+ حساب جديد':'+ مورد جديد')+'</button></div></div>';
  var SO=[['',o?'ترتيب: الأعلى رصيد':'ترتيب: الأكثر متأخرات'],['bal','ترتيب: الأعلى مديونية'],['name','ترتيب: الاسم (أ-ي)'],['last','ترتيب: الأحدث حركة']];
  var mode='<div class="seg mseg" id="modeSeg" role="group" aria-label="تفاصيل القائمة"><button data-mode="s" aria-pressed="'+!fullMode+'" class="'+(fullMode?'':'on')+'">مختصر</button><button data-mode="f" aria-pressed="'+fullMode+'" class="'+(fullMode?'on':'')+'">كل التفاصيل</button></div>';
- var tool='<div class="np htool"><div class="searchSlot" id="homeSearch"></div><select id="hs" title="ترتيب" aria-label="ترتيب القائمة">'+SO.map(function(q){return '<option value="'+q[0]+'"'+(hs===q[0]?' selected':'')+'>'+q[1]+'</option>'}).join('')+'</select>'+mode+printMenu('expDD','expAllBtn','waHome')+'</div>'+chipsHtml(o);
+ var tool='<div class="np htool"><div class="searchSlot" id="homeSearch"></div><select id="hs" title="ترتيب" aria-label="ترتيب القائمة">'+SO.map(function(q){return '<option value="'+q[0]+'"'+(hs===q[0]?' selected':'')+'>'+q[1]+'</option>'}).join('')+'</select>'+mode+printMenu('expDD','expAllBtn','waHome',true)+'</div>'+chipsHtml(o);
  var tbl='<div class="tw" id="hTable"><table><thead><tr><th>'+(o?'الحساب':'المورد')+'</th>'+(X?'<th>الحركات</th><th>الفواتير</th><th>المرتجعات</th><th>الدفع</th>':'')+(o?'':'<th>آخر فواتير</th><th>آخر دفع</th><th>المتأخرات'+'</th>')+'<th>الرصيد الحالي'+'</th></tr></thead><tbody id="hb">'+r[0]+'</tbody><tfoot id="hf">'+r[1]+'</tfoot></table></div>';
  m.innerHTML='<div class="card">'+head+bar+SH+tool+tbl+'</div>';
  document.getElementById('homeSearch').appendChild(document.getElementById('accountSearch'));
@@ -2049,12 +2072,15 @@ document.getElementById('main').onclick=function(e){
  if(d.htab){htab=d.htab;hfl='';renderMain();return}
   if(d.hfl!==undefined){hfl=d.hfl;renderMain();return}
   if(d.pg){pgAll=true;renderMain();return}
-  if(id==='pdfBtn'){savePdf();return}
-  if(id==='prt'){prepPrint();window.print();return}
-  if(id==='wa'||id==='waHome'){showWaText(id==='waHome');return}
-  if(id==='expAllBtn'||id==='expAllXlsx'){expAllXlsx();return}
-  if(id==='expAllCsv'){expAll();return}
-  if(id==='xlsx'){expXlsx();return}
+  if(d.act){var AC=d.act;
+   if(AC==='pdf'){savePdf();return}
+   if(AC==='print'){prepPrint();window.print();return}
+   if(AC==='wa'||AC==='waHome'){showWaText(AC==='waHome');return}
+   if(AC==='expAllXlsx'){expAllXlsx();return}
+   if(AC==='expAllCsv'){expAll();return}
+   if(AC==='xlsx'){expXlsx();return}
+   if(AC==='csv'){expCsv();return}
+  }
  var lc=e.target.closest&&e.target.closest('[data-last]');if(lc&&!db.sel){showLast(lc.dataset.id,lc.dataset.last);return}
  if(d.dd){var bd=okDate(hday)?hday:today();hday=d.dd==='t'?today():addDays(bd,+d.dd);renderMain();return}
  var row=e.target.closest('[data-id]');
@@ -2516,8 +2542,9 @@ var PRFIT='html,body{width:100%!important;max-width:100%!important;overflow:visi
 var PAPERS={A4:['@page{size:A4;margin:12mm}',PRFIT+'table{font-size:11.5px!important}td,th{padding:6px 6px!important;font-size:11.5px!important}'],A5:['@page{size:A5 landscape;margin:8mm}',PRFIT+'body{font-size:12px}table{font-size:11px!important}td,th{padding:4px 5px!important;font-size:11px!important}h1{font-size:17px}'],T80:['@page{size:80mm 297mm;margin:2mm}','body{font-size:10.5px}th,td{padding:2px 3px!important;font-size:10px;white-space:normal!important}h1{font-size:14px}.stats{display:block}.stat{display:inline-block;margin:1px;padding:2px 4px}']};
 function applyPaper(){var P=PAPERS[paper]||PAPERS.A4,st=document.getElementById('pgStyle');if(!st){st=document.createElement('style');st.id='pgStyle';document.head.appendChild(st)}st.textContent=P[0]+'@media print{'+P[1]+'}';var e=document.getElementById('paper');if(e)e.value=paper}
 function pdfName(){var a=acc();if(a)return (tab==='mo'?'تقرير-شهري-':tab==='docs'?(listKind==='inv'?'فواتير-':'مرتجعات-'):(statementKind==='pay'?'كشف-مدفوعات-':'كشف-حساب-'))+a.name+'-'+today();if(htab==='day')return 'حركة-يوم-'+hday;if(htab==='sum')return 'إجمالي-المديونية-'+today();if(htab==='pr')return 'تقرير-فترة-'+prF+'-'+prT;if(htab==='guide')return 'دليل-الاستخدام';return (htab==='ot'?'حسابات-أخرى-':'قائمة-الموردين-')+today()}
-function printMenu(id,exp,wa){
- return '<div class="dd printActions" id="'+id+'"><button type="button" class="primary" id="pdfBtn">حفظ PDF</button><button type="button" class="sec printMore" data-ddt="1" aria-label="المزيد" title="المزيد" aria-expanded="false" aria-controls="'+id+'Opts">▾</button><div class="ddm" id="'+id+'Opts"><button class="sec" id="prt">طباعة</button>'+(exp?'<button class="sec" id="'+(exp==='expAllBtn'?'expAllXlsx':'xlsx')+'">تصدير Excel</button><button class="sec" id="'+(exp==='expAllBtn'?'expAllCsv':'csv')+'">تصدير CSV</button>':'')+(wa?'<button class="sec" id="'+wa+'">نص واتساب</button>':'')+'</div></div>'}
+function printMenu(id,exp,wa,quiet){
+ var ax=exp==='expAllBtn'?'expAllXlsx':'xlsx',ac=exp==='expAllBtn'?'expAllCsv':'csv';
+ return '<div class="dd printActions'+(quiet?' quiet':'')+'" id="'+id+'"><button type="button" class="primary pdfBtn" data-act="pdf">حفظ PDF</button><button type="button" class="sec printMore" data-ddt="1" data-act="more" aria-label="المزيد" title="المزيد" aria-expanded="false" aria-controls="'+id+'Opts">▾</button><div class="ddm" id="'+id+'Opts"><button class="sec" data-act="print">طباعة</button>'+(exp?'<button class="sec" data-act="'+ax+'">تصدير Excel</button><button class="sec" data-act="'+ac+'">تصدير CSV</button>':'')+(wa?'<button class="sec" data-act="'+wa+'">نص واتساب</button>':'')+'</div></div>'}
 function menuSet(d,open){d.classList.toggle('open',open);d.querySelector('[data-ddt]').setAttribute('aria-expanded',String(open))}
 var _pgTmp=false;
 function prepPrint(){if(db.sel&&!pgAll&&document.querySelector('[data-pg]')){pgAll=true;_pgTmp=true;renderMain()}}
@@ -3131,6 +3158,8 @@ function syRender(){
   h='<div style="line-height:1.9">متصل: <b>'+esc((syncAccount&&(syncAccount.email||syncAccount.name))||'')+'</b><br>'+esc(syncPhaseText());
   if(syncStatus&&syncStatus.lastAt)h+=' <small>('+syTime(syncStatus.lastAt)+')</small>';
   if(syncStatus&&syncStatus.pending)h+='<br><small>فيه تغييرات لسه بتترفع</small>';
+  /* لو المحاولة فشلت، من غير السطر ده الشاشة بتقول "فشلت" وخلاص ومحدش يعرف السبب. */
+  if(syncStatus&&syncStatus.phase==='error'&&syncStatus.error)h+='<div style="margin-top:6px;font-size:11.5px;line-height:1.6;direction:ltr;text-align:left;color:var(--mute);word-break:break-word">'+esc(String(syncStatus.error).slice(0,180))+'</div>';
   h+='</div>';
   if(syncStatus&&syncStatus.conflict&&syncStatus.conflict.name){
    h+='<div style="margin-top:8px;line-height:1.8;font-size:12px;border-top:1px solid var(--line);padding-top:8px">آخر تعارض: نسخة الجهاز التاني اتحفظت في ملف <span class="fn">'+esc(syncStatus.conflict.name)+'</span>، والنسخة اللي شغالة هي نسخة الجهاز ده.</div>';
