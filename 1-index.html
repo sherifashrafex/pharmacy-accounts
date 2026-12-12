@@ -821,6 +821,30 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   // Google/Microsoft put the real reason in the response body. Keep a short copy so the app
   // can show it instead of a bare status code (a wrong `fields` param looks identical to a
   // permissions problem otherwise).
+  // Does `a` hold anything `b` does not? Used to decide whether a saved conflict copy
+  // still needs the user's attention. Objects are compared key by key, arrays element by
+  // element (an element of `a` may match any element of `b`), so two copies of the same
+  // accounts file compare correctly even when order differs.
+  function jsonSubset(a, b) {
+    if (a === b) return true;
+    if (a === null || b === null || typeof a !== 'object' || typeof b !== 'object') return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    if (Array.isArray(a)) {
+      for (var i = 0; i < a.length; i++) {
+        var hit = false;
+        for (var j = 0; j < b.length && !hit; j++) if (jsonSubset(a[i], b[j])) hit = true;
+        if (!hit) return false;
+      }
+      return true;
+    }
+    for (var k in a) {
+      if (!Object.prototype.hasOwnProperty.call(a, k)) continue;
+      if (!Object.prototype.hasOwnProperty.call(b, k)) return false;
+      if (!jsonSubset(a[k], b[k])) return false;
+    }
+    return true;
+  }
+
   function apiMessage(res) {
     var j = parseJson(res && res.text);
     var e = j && j.error;
@@ -979,8 +1003,24 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     if (this._folderId) return this._folderId;
     var name = this.folderName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     var r = await this._do('GET', this._q("name='" + name + "' and mimeType='application/vnd.google-apps.folder' and trashed=false"));
+    // A failed lookup must never be read as "there is no folder": that is how a device ends up
+    // creating a second folder and syncing into its own private copy.
+    if (r.status >= 400) throw SyncError(r.status === 401 ? 'auth' : 'graph', 'folder lookup HTTP ' + r.status + apiMessage(r), r);
     var j = parseJson(r.text) || {};
-    var files = j.files || [];
+    var files = (j.files || []).slice().sort(function (a, b) {
+      return String(a.createdTime || '').localeCompare(String(b.createdTime || ''));
+    });
+    if (files.length > 1) {
+      // More than one folder can exist (older builds made a new one on every failed attempt).
+      // Every device has to land on the same one: prefer the folder that already holds the data
+      // file, then the oldest, so two devices can never settle on two different folders.
+      for (var i = 0; i < files.length; i++) {
+        var q = "name='" + DATA_NAME.replace(/'/g, "\\'") + "' and '" + files[i].id + "' in parents and trashed=false";
+        var hit = await this._do('GET', this._q(q));
+        if (hit.status >= 400) continue;
+        if (((parseJson(hit.text) || {}).files || []).length) { this._folderId = files[i].id; return this._folderId; }
+      }
+    }
     if (files.length) { this._folderId = files[0].id; return this._folderId; }
     // create it once
     var body = JSON.stringify({ name: this.folderName, mimeType: 'application/vnd.google-apps.folder' });
@@ -1293,7 +1333,14 @@ body.has-banner .topbar{top:var(--bkH,52px)}
       if (r.status === 412 || r.status === 409) continue;              // written again: that version is saved next round
       if (r.status >= 400) throw SyncError('graph', 'conflict push HTTP ' + r.status, r);
       this._saved(r, h);
-      return this._done('conflict', { conflict: { name: copy, at: this.now(), kept: 'local' } });
+      // The copy is kept either way; `unique` says whether it still holds something the live
+      // file does not, which is the only case the user has to act on.
+      var unique = true;
+      try {
+        var savedDoc = parseJson(remote.text), liveDoc = parseJson(text);
+        if (savedDoc !== null && liveDoc !== null) unique = !jsonSubset(savedDoc, liveDoc);
+      } catch (e) { /* unreadable: keep the notice */ }
+      return this._done('conflict', { conflict: { name: copy, at: this.now(), kept: 'local', unique: unique } });
     }
     throw SyncError('conflict', 'the file kept changing; the other copy is saved, this one will retry');
   };
@@ -3119,14 +3166,14 @@ function syncNow(){
   return was?e.runNow():null;
  }).then(function(r){
   if(r&&(r.result==='push'||r.result==='pull'||r.result==='none'))toast(r.result==='none'?'البيانات متزامنة بالفعل':'تم التزامن');
-  else if(r&&r.result==='conflict')toast('حصل تعارض واتحفظت النسختين');
+  else if(r&&r.result==='conflict'){var cc=syncStatus&&syncStatus.conflict;if(!cc||cc.unique===true)toast('حصل تعارض واتحفظت النسختين');}
   else if(r&&r.result==='offline')toast('مفيش اتصال بالنت — هيتم الرفع أول ما يرجع');
   syRender();
  }).catch(function(e){notify('تعذر التزامن: '+((e&&e.message)||e))});
 }
 function syncAnnounce(st){
  if(!st)return;
- if(st.phase==='conflict'&&st.conflict&&st.conflict.name&&syncAnnounced!=='c:'+st.conflict.name){
+ if(st.phase==='conflict'&&st.conflict&&st.conflict.name&&st.conflict.unique===true&&syncAnnounced!=='c:'+st.conflict.name){
   syncAnnounced='c:'+st.conflict.name;
   try{toast('تعارض: نسخة الجهاز التاني اتحفظت في ملف '+st.conflict.name)}catch(e){}
   return;
@@ -3141,7 +3188,7 @@ function syncPhaseText(){
  var p=(syncStatus&&syncStatus.phase)||'off';
  if(p==='syncing')return 'بيتم التزامن…';
  if(p==='ok')return 'البيانات متزامنة';
- if(p==='conflict')return 'آخر مزامنة فيها تعارض — النسختين محفوظتين';
+ if(p==='conflict')return (syncStatus&&syncStatus.conflict&&syncStatus.conflict.unique===true)?'آخر مزامنة فيها تعارض — النسختين محفوظتين':'البيانات متزامنة';
  if(p==='offline')return 'مفيش اتصال — هيتم الرفع أول ما النت يرجع';
  if(p==='auth')return 'محتاج تسجيل دخول تاني';
  if(p==='error')return 'آخر محاولة فشلت — البرنامج بيحاول تاني لوحده';
@@ -3161,7 +3208,7 @@ function syRender(){
   /* لو المحاولة فشلت، من غير السطر ده الشاشة بتقول "فشلت" وخلاص ومحدش يعرف السبب. */
   if(syncStatus&&syncStatus.phase==='error'&&syncStatus.error)h+='<div style="margin-top:6px;font-size:11.5px;line-height:1.6;direction:ltr;text-align:left;color:var(--mute);word-break:break-word">'+esc(String(syncStatus.error).slice(0,180))+'</div>';
   h+='</div>';
-  if(syncStatus&&syncStatus.conflict&&syncStatus.conflict.name){
+  if(syncStatus&&syncStatus.conflict&&syncStatus.conflict.name&&syncStatus.conflict.unique===true){
    h+='<div style="margin-top:8px;line-height:1.8;font-size:12px;border-top:1px solid var(--line);padding-top:8px">آخر تعارض: نسخة الجهاز التاني اتحفظت في ملف <span class="fn">'+esc(syncStatus.conflict.name)+'</span>، والنسخة اللي شغالة هي نسخة الجهاز ده.</div>';
   }
  }
