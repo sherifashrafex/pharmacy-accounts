@@ -4,15 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#0b7a6c" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0c1416" media="(prefers-color-scheme: dark)">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="حسابات الصيدلية">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>حسابات الصيدلية</title>
 <script>try{var _t=localStorage.getItem("pharmacy-theme");if(_t==="light"||_t==="dark")document.documentElement.setAttribute("data-theme",_t)}catch(e){}try{var _p=localStorage.getItem("pharmacy-pal-v1");if(_p&&_p!=="teal")document.documentElement.setAttribute("data-pal",_p)}catch(e){}</script>
 <style>
@@ -607,8 +598,9 @@ body.locked #lock{display:flex}
 /* ---------- permission gates ---------- */
 body.p-notx [data-qt],body.p-notx #qslot,body.p-notx.p-noedit #entry,body.p-notx #entry:not(.editing),
 body.p-noedit [data-edit],body.p-nodel [data-del],body.p-nodelacc #delAcc,body.p-noacc [data-addacc],body.p-noacc #editAccBtn{display:none!important}
-body.isemp .stabs button[data-st="b"],body.isemp .stabs button[data-st="d"],body.isemp .stabs button[data-st="s"],
-body.isemp .spg[data-sp="b"],body.isemp .spg[data-sp="d"],body.isemp .spg[data-sp="s"]{display:none!important}
+body.isemp .stabs button[data-st="b"],body.isemp .stabs button[data-st="d"],body.isemp .stabs button[data-st="s"],body.isemp .stabs button[data-st="o"],
+body.isemp .spg[data-sp="b"],body.isemp .spg[data-sp="d"],body.isemp .spg[data-sp="s"],body.isemp .spg[data-sp="o"]{display:none!important}
+#syStat .fn{font-family:ui-monospace,Consolas,monospace;direction:ltr;display:inline-block;font-weight:700;background:var(--hov);border-radius:4px;padding:0 4px}
 
 /* ---------- data-source banner ---------- */
 #loadBanner{
@@ -646,6 +638,15 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   .guide section{break-inside:avoid}
 }
 </style>
+ <meta name="theme-color" content="#0b7a6c" media="(prefers-color-scheme: light)">
+ <meta name="theme-color" content="#0c1416" media="(prefers-color-scheme: dark)">
+ <meta name="mobile-web-app-capable" content="yes">
+ <meta name="apple-mobile-web-app-capable" content="yes">
+ <meta name="apple-mobile-web-app-status-bar-style" content="default">
+ <meta name="apple-mobile-web-app-title" content="حسابات الصيدلية">
+ <link rel="manifest" href="manifest.webmanifest">
+ <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+ <link rel="apple-touch-icon" href="apple-touch-icon.png">
 </head>
 <body class="locked">
 <div id="lock" style="display:none"></div>
@@ -660,7 +661,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   <div class="setwrap"><button id="alBtn" class="ib" title="التنبيهات"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="alBadge"></span></button><div id="alPanel"></div></div><span class="vsep"></span>
   <div class="setwrap"><button id="setBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="lb">الإعدادات</span></button>
    <div id="setPanel">
-    <div class="stabs"><button data-st="v" class="on">المظهر</button><button data-st="b">النسخ الاحتياطي</button><button data-st="d">البيانات</button><button data-st="p">الطباعة</button><button data-st="s">الأمان</button></div>
+    <div class="stabs"><button data-st="v" class="on">المظهر</button><button data-st="b">النسخ الاحتياطي</button><button data-st="d">البيانات</button><button data-st="p">الطباعة</button><button data-st="s">الأمان</button><button data-st="o" id="syTab">OneDrive</button></div>
     <div class="spg on" data-sp="v">
     
     <div class="seg" id="themeSeg"><button data-th="light" title="فاتح"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2 12h2M20 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg>فاتح</button><button data-th="dark" title="داكن"><svg viewBox="0 0 24 24"><path d="M20.5 13.3A8.5 8.5 0 1 1 10.7 3.5a6.6 6.6 0 0 0 9.8 9.8z"/></svg>داكن</button><button data-th="auto" title="تلقائي حسب إعدادات ويندوز"><svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>تلقائي</button></div>
@@ -697,6 +698,15 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     <label>قفل تلقائي بعد عدم الاستخدام</label>
     <select id="idleSel"><option value="0">بدون</option><option value="5">5 دقايق</option><option value="10">10 دقايق</option><option value="30">30 دقيقة</option></select>
     </div>
+    <div class="spg" data-sp="o">
+    <h2 style="margin-top:0" id="syTitle">مزامنة OneDrive</h2>
+    <div id="syStat" style="font-size:12.5px;line-height:1.7;margin:6px 0 10px"></div>
+    <button class="sec" id="syConnect">الاتصال بحساب Microsoft</button>
+    <label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px"><input type="checkbox" id="syOn" style="width:auto;margin:0"> المزامنة التلقائية</label>
+    <button class="sec" id="syNow" style="display:none">مزامنة الآن</button>
+    <button class="sec" id="syOff" style="display:none">قطع الاتصال</button>
+    <div id="syNote" style="font-size:12px;color:var(--mute);line-height:1.7;margin-top:8px"></div>
+    </div>
    </div>
   </div>
   <button id="logout" title="تسجيل خروج"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span class="lb">خروج</span></button>
@@ -711,7 +721,905 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <main id="main"></main>
 </div>
 <script>
+/* إعدادات مزامنة OneDrive — ملف واحد بيقراه البرنامج على الكمبيوتر (main.js) وعلى الموبايل (index.html).
+   عشان معرّف التطبيق وعناوين الرجوع ما يختلفوش بين النسختين.
+   مفيش أي سر هنا: التطبيق public client وبيستخدم PKCE، ومفيش client secret في البرنامج. */
+(function (root, factory) {
+  var cfg = factory();
+  if (typeof module === 'object' && module.exports) module.exports = cfg;
+  else root.PHARMACY_SYNC_CONFIG = cfg;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+  return {
+    // 'google' = Google Drive بمجلد خاص بالبرنامج، 'microsoft' = مجلد التطبيق في OneDrive.
+    provider: 'google',
+    // Client id من Google Cloud (نوع OAuth client: Web application).
+    clientId: '126625065062-ealcaglovcj7p2rrs7r4fc2qn7a2sei6.apps.googleusercontent.com',
+    // نفس المشروع، بس نوع تاني: Desktop client للكمبيوتر (loopback). سرّه في sync-secret.js.
+    clientIdDesktop: '126625065062-4ahk6u06541la29cqr1umvuohenm2nvk.apps.googleusercontent.com',
+    // drive.file: البرنامج بيشوف بس الملفات اللي عملها بنفسه. مفيش صلاحية على باقي الملفات.
+    scopes: 'openid email https://www.googleapis.com/auth/drive.file',
+    // نسخة الويب / PWA: لازم يكون مسجل في Authorized redirect URIs.
+    webRedirect: 'https://sherifashrafex.github.io/pharmacy-accounts/',
+    // نسخة الكمبيوتر: loopback. البورتات دي لازم تكون مسجلة كـ redirect URIs كمان.
+    loopbackPorts: [47821, 47822],
+    // اسم ملف البيانات جوه مجلد البرنامج في Drive.
+    dataFile: 'pharmacy-data.json',
+    folderName: 'حسابات الصيدلية'
+  };
+});
+
+</script>
+<script>
+/* =====================================================================================
+   حسابات الصيدلية — OneDrive sync engine (v6)
+
+   Shared by both builds:
+     * Electron (index.html in a BrowserWindow) -> Graph calls go through preload/main
+     * browser / PWA (GitHub Pages)             -> Graph calls go straight to fetch()
+
+   Nothing here touches the DOM or Electron: the document, the token source and the
+   transport are injected, so the same file runs under Node for the tests.
+
+   Rules the engine keeps:
+     * one file in the app folder: /me/drive/special/approot:/pharmacy-data.json
+     * every write carries If-Match with the eTag we last saw, so a write that would
+       land on top of someone else's write is refused by the service (412)
+     * on a conflict BOTH copies survive: the remote copy is saved as a dated
+       conflict file next to the data, then this device's copy is written as the
+       live file. The UI is told which copy was kept.
+     * offline: the app keeps working from its local copy; the push is retried with
+       backoff and as soon as the browser reports it is online again.
+   ===================================================================================== */
+(function (root, factory) {
+  var api = factory(root);
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.PharmacySync = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+  'use strict';
+
+  var GRAPH = 'https://graph.microsoft.com/v1.0';
+  var DATA_NAME = 'pharmacy-data.json';
+
+  /* ---------------------------------------------------------------- helpers */
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  // local wall-clock stamp used in conflict file names: 2026-12-12-204500
+  function stamp(d) {
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '-' +
+      pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
+  }
+
+  function conflictName(base, date, deviceId) {
+    return String(base).replace(/\.json$/i, '') + '-conflict-' + stamp(date) +
+      (deviceId ? '-' + deviceId : '') + '.json';
+  }
+
+  function SyncError(code, message, info) {
+    var e = new Error(message || code);
+    e.code = code;
+    e.info = info || null;
+    e.isSyncError = true;
+    return e;
+  }
+
+  function isNetwork(e) { return !!(e && (e.network === true || e.code === 'network')); }
+
+  function parseJson(text) { try { return JSON.parse(text); } catch (e) { return null; } }
+
+  function headerOf(res, name) {
+    var h = res && res.headers;
+    if (!h) return null;
+    var want = String(name).toLowerCase();
+    for (var k in h) if (Object.prototype.hasOwnProperty.call(h, k) && String(k).toLowerCase() === want) return h[k];
+    return null;
+  }
+
+  // SHA-256 hex of a string. Web Crypto everywhere that matters; the fallback is only
+  // used on very old engines and is a fingerprint, not a cryptographic hash.
+  async function sha256Hex(text) {
+    var s = String(text == null ? '' : text);
+    var wc = root.crypto && root.crypto.subtle;
+    if (wc && typeof TextEncoder !== 'undefined') {
+      try {
+        var buf = await wc.digest('SHA-256', new TextEncoder().encode(s));
+        var b = new Uint8Array(buf), out = '';
+        for (var i = 0; i < b.length; i++) out += (b[i] < 16 ? '0' : '') + b[i].toString(16);
+        return out;
+      } catch (e) { /* fall through */ }
+    }
+    var h1 = 0x811c9dc5, h2 = (0x01000193 ^ s.length) >>> 0;
+    for (var j = 0; j < s.length; j++) {
+      var c = s.charCodeAt(j);
+      h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
+      h2 = Math.imul(h2 + c, 2654435761) >>> 0;
+    }
+    return 'f' + h1.toString(16) + h2.toString(16);
+  }
+
+  // An empty document: a fresh install that has nothing of its own to lose.
+  function isEmptyDoc(text) {
+    var d = parseJson(text);
+    if (!d || typeof d !== 'object' || !Array.isArray(d.accounts)) return true;
+    return d.accounts.length === 0 &&
+      !(d.trash && d.trash.length) && !(d.archive && d.archive.length) && !(d.log && d.log.length);
+  }
+
+  function randomString(len) {
+    var bytes = new Uint8Array(len), out = '';
+    if (root.crypto && root.crypto.getRandomValues) root.crypto.getRandomValues(bytes);
+    else for (var i = 0; i < len; i++) bytes[i] = Math.floor(Math.random() * 256);
+    for (var j = 0; j < len; j++) out += ('0' + bytes[j].toString(16)).slice(-2);
+    return out;
+  }
+
+  function base64url(bytes) {
+    var s = '';
+    for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+    var b64 = (typeof btoa === 'function' ? btoa(s) : Buffer.from(s, 'binary').toString('base64'));
+    return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  async function pkcePair() {
+    var verifier = base64url(new TextEncoder().encode(randomString(32))).slice(0, 64);
+    var digest = await root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    return { verifier: verifier, challenge: base64url(new Uint8Array(digest)) };
+  }
+
+  /* ------------------------------------------------------------- Graph drive */
+
+  function Drive(opts) {
+    opts = opts || {};
+    if (typeof opts.request !== 'function') throw SyncError('config', 'Drive needs a request function');
+    this.request = opts.request;
+    this.base = opts.base || GRAPH;
+    this.folder = opts.folder || '/me/drive/special/approot';
+  }
+
+  Drive.prototype.itemUrl = function (name, content) {
+    return this.base + this.folder + ':/' + encodeURIComponent(name) + (content ? ':/content' : '');
+  };
+
+  Drive.prototype._do = async function (method, url, opts) {
+    var res;
+    try { res = await this.request(method, url, opts || {}); }
+    catch (e) { throw SyncError('network', (e && e.message) || 'network error', e); }
+    if (!res || typeof res.status !== 'number') throw SyncError('network', 'no response');
+    if (res.status === 0 || res.status === 408 || res.status === 429 || res.status >= 500) {
+      throw SyncError(res.status === 401 ? 'auth' : 'network', 'HTTP ' + res.status, res);
+    }
+    return res;
+  };
+
+  // metadata of the file, or null when it is not there yet
+  Drive.prototype.meta = async function (name) {
+    var r = await this._do('GET', this.itemUrl(name));
+    if (r.status === 404) return null;
+    if (r.status >= 400) throw SyncError(r.status === 401 ? 'auth' : 'graph', 'meta HTTP ' + r.status, r);
+    var j = parseJson(r.text);
+    if (!j) throw SyncError('graph', 'meta: not json', r);
+    return j;
+  };
+
+  Drive.prototype.read = async function (name) {
+    var r = await this._do('GET', this.itemUrl(name, true));
+    if (r.status === 404) return null;
+    if (r.status >= 400) throw SyncError(r.status === 401 ? 'auth' : 'graph', 'read HTTP ' + r.status, r);
+    return { text: r.text, eTag: headerOf(r, 'etag') };
+  };
+
+  // o: { ifMatch, ifNoneMatch }
+  Drive.prototype.write = async function (name, text, o) {
+    o = o || {};
+    var headers = { 'Content-Type': 'application/json' };
+    if (o.ifMatch) headers['If-Match'] = o.ifMatch;
+    if (o.ifNoneMatch) headers['If-None-Match'] = o.ifNoneMatch;
+    var r = await this._do('PUT', this.itemUrl(name, true), { body: text, headers: headers });
+    if (r.status >= 400 && r.status !== 412 && r.status !== 409 && r.status !== 404) {
+      throw SyncError(r.status === 401 ? 'auth' : 'graph', 'write HTTP ' + r.status, r);
+    }
+    var item = parseJson(r.text);
+    return { status: r.status, item: item };
+  };
+
+  /* --------------------------------------------------------- Google Drive */
+
+  // Drive REST v3, the same three calls the engine uses (meta / read / write).
+  // The file lives in one folder the app creates in My Drive; with the drive.file
+  // scope the app can only ever see files it made itself.
+  function GoogleDrive(opts) {
+    opts = opts || {};
+    if (typeof opts.request !== 'function') throw SyncError('config', 'GoogleDrive needs a request function');
+    this.request = opts.request;
+    this.base = opts.base || 'https://www.googleapis.com/drive/v3';
+    this.upload = opts.upload || 'https://www.googleapis.com/upload/drive/v3';
+    this.folderName = opts.folderName || 'حسابات الصيدلية';
+    this._folderId = opts.folderId || null;
+    this._cache = {};                       // name -> file id (a hint only, never trusted for writes)
+  }
+
+  GoogleDrive.prototype._do = async function (method, url, opts) {
+    var res;
+    try { res = await this.request(method, url, opts || {}); }
+    catch (e) { throw SyncError('network', (e && e.message) || 'network error', e); }
+    if (!res || typeof res.status !== 'number') throw SyncError('network', 'no response');
+    if (res.status === 0 || res.status === 408 || res.status === 429 || res.status >= 500) {
+      throw SyncError(res.status === 401 ? 'auth' : 'network', 'HTTP ' + res.status, res);
+    }
+    return res;
+  };
+
+  GoogleDrive.prototype._q = function (q) {
+    return this.base + '/files?spaces=drive&fields=' + encodeURIComponent('files(id,name,eTag,createdTime,modifiedTime,mimeType)') +
+      '&q=' + encodeURIComponent(q);
+  };
+
+  GoogleDrive.prototype.folderId = async function () {
+    if (this._folderId) return this._folderId;
+    var name = this.folderName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    var r = await this._do('GET', this._q("name='" + name + "' and mimeType='application/vnd.google-apps.folder' and trashed=false"));
+    var j = parseJson(r.text) || {};
+    var files = j.files || [];
+    if (files.length) { this._folderId = files[0].id; return this._folderId; }
+    // create it once
+    var body = JSON.stringify({ name: this.folderName, mimeType: 'application/vnd.google-apps.folder' });
+    var c = await this._do('POST', this.base + '/files?fields=id', {
+      body: body, headers: { 'Content-Type': 'application/json' }
+    });
+    var cj = parseJson(c.text);
+    if (!cj || !cj.id) throw SyncError('graph', 'could not create the Drive folder', c);
+    this._folderId = cj.id;
+    return this._folderId;
+  };
+
+  GoogleDrive.prototype._find = async function (name) {
+    var fid = await this.folderId();
+    var q = "name='" + String(name).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "' and '" + fid + "' in parents and trashed=false";
+    var r = await this._do('GET', this._q(q));
+    var j = parseJson(r.text) || {};
+    var files = (j.files || []).slice().sort(function (a, b) {
+      return String(a.createdTime || '').localeCompare(String(b.createdTime || ''));
+    });
+    return files.length ? files[0] : null;
+  };
+
+  GoogleDrive.prototype.meta = async function (name) {
+    var f = await this._find(name);
+    return f ? { id: f.id, eTag: f.eTag, name: f.name, modified: f.modifiedTime } : null;
+  };
+
+  GoogleDrive.prototype.read = async function (name) {
+    var f = await this._find(name);
+    if (!f) return null;
+    var r = await this._do('GET', this.base + '/files/' + encodeURIComponent(f.id) + '?alt=media');
+    if (r.status === 404) return null;
+    if (r.status >= 400) throw SyncError(r.status === 401 ? 'auth' : 'graph', 'read HTTP ' + r.status, r);
+    return { text: r.text, eTag: f.eTag };
+  };
+
+  // Multipart create: metadata + content in one request.
+  GoogleDrive.prototype._create = async function (name, text) {
+    var fid = await this.folderId();
+    var boundary = 'pharmacy' + randomString(12);
+    var meta = JSON.stringify({ name: name, parents: [fid], mimeType: 'application/json' });
+    var body = '--' + boundary + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + meta +
+      '\r\n--' + boundary + '\r\nContent-Type: application/json\r\n\r\n' + text + '\r\n--' + boundary + '--\r\n';
+    var r = await this._do('POST', this.upload + '/files?uploadType=multipart&fields=id,name,eTag', {
+      body: body, headers: { 'Content-Type': 'multipart/related; boundary=' + boundary }
+    });
+    if (r.status >= 400) return { status: r.status, item: null };
+    var j = parseJson(r.text);
+    return { status: r.status, item: j ? { eTag: j.eTag, id: j.id } : null };
+  };
+
+  GoogleDrive.prototype.write = async function (name, text, o) {
+    o = o || {};
+    var f = await this._find(name);
+    if (o.ifNoneMatch) {                       // "only if it is not there yet"
+      if (f) return { status: 412, item: null };
+      return await this._create(name, text);
+    }
+    if (!f) return { status: 404, item: null };
+    var headers = { 'Content-Type': 'application/json' };
+    if (o.ifMatch) headers['If-Match'] = o.ifMatch;
+    var r = await this._do('PATCH', this.upload + '/files/' + encodeURIComponent(f.id) + '?uploadType=media&fields=id,name,eTag', {
+      body: text, headers: headers
+    });
+    if (r.status >= 400) return { status: r.status, item: null };
+    var j = parseJson(r.text);
+    return { status: r.status, item: j ? { eTag: j.eTag, id: j.id } : null };
+  };
+
+  /* ------------------------------------------------------------ sync engine */
+
+  function Engine(cfg) {
+    cfg = cfg || {};
+    this.drive = cfg.drive;
+    this.name = cfg.name || DATA_NAME;
+    this.deviceId = String(cfg.deviceId || 'dev').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 16) || 'dev';
+    this.getText = cfg.getText;
+    this.applyText = cfg.applyText || null;
+    this.canApply = cfg.canApply || function () { return true; };
+    this.confirmFirst = cfg.confirmFirst || null;
+    this.getState = cfg.getState || function () { return null; };
+    this.setState = cfg.setState || function () {};
+    this.onStatus = cfg.onStatus || function () {};
+    this.now = cfg.now || function () { return Date.now(); };
+    this.retry = cfg.retry || [3000, 10000, 30000, 60000, 120000, 300000];
+    this.pollMs = cfg.pollMs || 60000;
+    this.touchDelay = cfg.touchDelay || 1200;
+
+    this.enabled = false;
+    this._busy = false;
+    this._queued = false;
+    this._fails = 0;
+    this._timer = null;
+    this._touchTimer = null;
+    this._status = {
+      phase: 'off', lastAt: null, lastResult: 'none', pending: false,
+      conflict: cfg.lastConflict || null, error: null, device: this.deviceId
+    };
+  }
+
+  Engine.prototype.status = function () { return this._status; };
+
+  Engine.prototype._emit = function (patch) {
+    for (var k in patch) if (Object.prototype.hasOwnProperty.call(patch, k)) this._status[k] = patch[k];
+    try { this.onStatus(this._status); } catch (e) { /* a broken listener must not stop sync */ }
+  };
+
+  Engine.prototype._clearTimers = function () {
+    if (this._timer) { clearTimeout(this._timer); this._timer = null; }
+    if (this._touchTimer) { clearTimeout(this._touchTimer); this._touchTimer = null; }
+  };
+
+  Engine.prototype._schedule = function (ms) {
+    var self = this;
+    if (this._timer) clearTimeout(this._timer);
+    this._timer = setTimeout(function () { self._timer = null; self.runNow(); }, Math.max(1000, ms));
+  };
+
+  Engine.prototype.setEnabled = function (on) {
+    this.enabled = !!on;
+    if (this.enabled) {
+      this._emit({ phase: 'idle', error: null });
+      this.runNow();
+    } else {
+      this._clearTimers();
+      this._emit({ phase: 'off', pending: false, error: null });
+    }
+  };
+
+  // a local change happened: push it shortly, and keep it marked until it lands
+  Engine.prototype.touch = function () {
+    if (!this.enabled) return;
+    var self = this;
+    this._emit({ pending: true });
+    if (this._touchTimer) clearTimeout(this._touchTimer);
+    this._touchTimer = setTimeout(function () { self._touchTimer = null; self.runNow(); }, this.touchDelay);
+  };
+
+  Engine.prototype.runNow = function () {
+    if (!this.enabled) return Promise.resolve({ result: 'off' });
+    return this._run();
+  };
+
+  Engine.prototype._run = async function () {
+    if (!this.enabled) return { result: 'off' };
+    if (this._busy) { this._queued = true; return { result: 'busy' }; }
+    this._busy = true;
+    if (this._touchTimer) { clearTimeout(this._touchTimer); this._touchTimer = null; }
+    this._emit({ phase: 'syncing', error: null });
+    var out;
+    try {
+      out = await this._sync(0);
+    } catch (e) {
+      out = this._failed(e);
+    } finally {
+      this._busy = false;
+    }
+    if (out && (out.result === 'push' || out.result === 'pull' || out.result === 'conflict' || out.result === 'none')) {
+      this._fails = 0;
+      this._schedule(this.pollMs);
+    }
+    if (this._queued) {
+      this._queued = false;
+      if (this.enabled) this.runNow();
+    }
+    return out;
+  };
+
+  Engine.prototype._failed = function (e) {
+    var net = isNetwork(e);
+    var code = (e && e.code) || 'error';
+    this._fails++;
+    this._emit({
+      phase: net ? 'offline' : (code === 'auth' ? 'auth' : 'error'),
+      error: (e && e.message) || String(e),
+      // pending means "this device holds work the file does not have yet"
+      pending: this._dirtyLocal === true ? true : this._status.pending
+    });
+    this._schedule(this.retry[Math.min(this._fails - 1, this.retry.length - 1)]);
+    return { result: net ? 'offline' : 'error', error: e };
+  };
+
+  Engine.prototype._sync = async function (depth) {
+    if (depth > 3) throw SyncError('loop', 'sync gave up after 3 retries');
+    var text = String(await this.getText() || '');
+    var h = await sha256Hex(text);
+    var st = this.getState() || {};
+    this._dirtyLocal = !(st && st.hash === h);
+    var meta = await this.drive.meta(this.name);
+    if (!meta) return await this._create(text, h, depth);
+    return await this._reconcile(text, h, st, meta, depth);
+  };
+
+  Engine.prototype._saved = function (res, h) {
+    var item = res && res.item;
+    var et = item && (item.eTag || item.cTag) || null;
+    this.setState({ etag: et, hash: h, at: this.now() });
+  };
+
+  Engine.prototype._done = function (result, extra) {
+    var patch = { lastResult: result, pending: false, error: null };
+    if (result === 'none') patch.phase = this._status.phase === 'syncing' ? 'ok' : this._status.phase;
+    else patch.phase = result === 'conflict' ? 'conflict' : 'ok';
+    if (result !== 'none') patch.lastAt = this.now();
+    if (extra && extra.conflict) patch.conflict = extra.conflict;
+    this._emit(patch);
+    return { result: result, conflict: (extra && extra.conflict) || null };
+  };
+
+  Engine.prototype._create = async function (text, h, depth) {
+    var r = await this.drive.write(this.name, text, { ifNoneMatch: '*' });
+    if (r.status === 412 || r.status === 409) {
+      var meta = await this.drive.meta(this.name);
+      if (meta) return await this._reconcile(text, h, this.getState() || {}, meta, (depth || 0) + 1);
+      throw SyncError('graph', 'create raced and the file vanished');
+    }
+    if (r.status >= 400) throw SyncError('graph', 'create HTTP ' + r.status, r);
+    this._saved(r, h);
+    return this._done('push');
+  };
+
+  Engine.prototype._reconcile = async function (text, h, st, meta, depth) {
+    var et = meta.eTag || meta.cTag || null;
+
+    // 1) the remote file is the one we last synced
+    if (st.etag && et && st.etag === et) {
+      if (st.hash === h) return this._done('none');           // nothing changed anywhere
+      var r = await this.drive.write(this.name, text, { ifMatch: st.etag });
+      if (r.status === 412) return await this._conflict(text, h, depth);   // someone wrote in between
+      if (r.status >= 400) throw SyncError('graph', 'push HTTP ' + r.status, r);
+      this._saved(r, h);
+      return this._done('push');
+    }
+
+    // 2) the remote moved (or we have never synced this file)
+    if (st.hash === h) return await this._adopt(text, et, depth);          // local is untouched: take the remote
+
+    if (!st.etag) {
+      // first sync with no shared history
+      var remote0 = await this.drive.read(this.name);
+      if (!remote0) return await this._sync((depth || 0) + 1);
+      if (isEmptyDoc(text)) return await this._adopt(text, et, depth);      // fresh install: nothing of ours to lose
+      var choice = this.confirmFirst ? await this.confirmFirst(remote0.text, text) : 'local';
+      if (choice === 'remote') {
+        var copy = await this._saveCopy(text);                              // our own copy is kept, never dropped
+        var applied = await this._apply(remote0.text);
+        if (applied === null) throw SyncError('apply', 'could not apply the OneDrive copy');
+        this.setState({ etag: et, hash: await sha256Hex(applied), at: this.now() });
+        return this._done('pull', { conflict: { name: copy, at: this.now(), kept: 'remote' } });
+      }
+      if (choice === null || choice === undefined) return this._postpone();
+      return await this._conflict(text, h, depth);
+    }
+
+    // 3) both sides changed since the last common version
+    return await this._conflict(text, h, depth);
+  };
+
+  Engine.prototype._apply = async function (remoteText) {
+    if (!this.applyText) return null;
+    var out = await this.applyText(remoteText);
+    return out === undefined ? null : out;
+  };
+
+  Engine.prototype._adopt = async function (text, et, depth) {
+    if (!this.canApply()) return this._postpone();
+    var remote = await this.drive.read(this.name);
+    if (!remote) return await this._sync((depth || 0) + 1);              // deleted under us
+    var applied = await this._apply(remote.text);
+    if (applied === null) throw SyncError('apply', 'could not apply the OneDrive copy');
+    this.setState({ etag: et, hash: await sha256Hex(applied), at: this.now() });
+    return this._done('pull');
+  };
+
+  Engine.prototype._postpone = function () {
+    this._emit({ phase: 'idle', pending: this._status.pending });
+    this._schedule(10000);
+    return { result: 'postponed' };
+  };
+
+  // Save one copy of a document as a dated conflict file next to the data.
+  Engine.prototype._saveCopy = async function (text) {
+    var base = this.name.replace(/\.json$/i, '');
+    var when = new Date(this.now());
+    for (var n = 0; n < 6; n++) {
+      var name = base + '-conflict-' + stamp(when) + '-' + this.deviceId + (n ? '-' + n : '') + '.json';
+      var r = await this.drive.write(name, text, { ifNoneMatch: '*' });
+      if (r.status === 409 || r.status === 412) continue;               // that name is taken: next suffix
+      if (r.status >= 400) throw SyncError('graph', 'conflict copy HTTP ' + r.status, r);
+      return name;
+    }
+    throw SyncError('conflict', 'could not save the conflict copy');
+  };
+
+  // Both sides wrote. Keep the other device's copy as a file, then make this
+  // device's copy the live file. Nothing is thrown away.
+  Engine.prototype._conflict = async function (text, h, depth) {
+    var copy = null;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      var meta = await this.drive.meta(this.name);
+      if (!meta) return await this._sync((depth || 0) + 1);            // deleted under us
+      var remote = await this.drive.read(this.name);
+      if (!remote) return await this._sync((depth || 0) + 1);
+      copy = await this._saveCopy(remote.text);
+      var r = await this.drive.write(this.name, text, { ifMatch: meta.eTag || meta.cTag });
+      if (r.status === 412 || r.status === 409) continue;              // written again: that version is saved next round
+      if (r.status >= 400) throw SyncError('graph', 'conflict push HTTP ' + r.status, r);
+      this._saved(r, h);
+      return this._done('conflict', { conflict: { name: copy, at: this.now(), kept: 'local' } });
+    }
+    throw SyncError('conflict', 'the file kept changing; the other copy is saved, this one will retry');
+  };
+
+  /* ------------------------------------------- identity (web) — Microsoft or Google */
+
+  // Public clients only: authorization code + PKCE, no secret anywhere.
+  // Microsoft: Files.ReadWrite.AppFolder (the app folder in OneDrive).
+  // Google:    drive.file (only the files this app created).
+  var PROVIDERS = {
+    microsoft: {
+      authorize: function (tenant) { return 'https://login.microsoftonline.com/' + (tenant || 'common') + '/oauth2/v2.0/authorize'; },
+      token: function (tenant) { return 'https://login.microsoftonline.com/' + (tenant || 'common') + '/oauth2/v2.0/token'; },
+      extra: { prompt: 'select_account' },
+      me: 'https://graph.microsoft.com/v1.0/me?$select=displayName,userPrincipalName,mail',
+      account: function (j) { return { name: j.displayName || '', email: j.mail || j.userPrincipalName || '' }; }
+    },
+    google: {
+      authorize: function () { return 'https://accounts.google.com/o/oauth2/v2/auth'; },
+      token: function () { return 'https://oauth2.googleapis.com/token'; },
+      // access_type=offline + prompt=consent is what makes Google hand out a refresh token
+      extra: { access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' },
+      me: 'https://www.googleapis.com/oauth2/v3/userinfo',
+      account: function (j) { return { name: j.name || '', email: j.email || '' }; }
+    }
+  };
+
+  function Auth(cfg, store) {
+    this.cfg = cfg || {};
+    this.store = store;
+    this.p = PROVIDERS[this.cfg.provider || 'microsoft'];
+    this.key = 'pharmacy-sync-tokens';
+    this.pkceKey = 'pharmacy-sync-pkce';
+  }
+
+  Auth.prototype.redirectUri = function () {
+    if (this.cfg.redirectUri) return this.cfg.redirectUri;
+    var l = root.location;
+    return l ? (l.origin + l.pathname) : '';
+  };
+
+  Auth.prototype.tokens = function () {
+    var t = parseJson(this.store && this.store.get(this.key));
+    return (t && typeof t === 'object') ? t : null;
+  };
+
+  Auth.prototype.account = function () {
+    var t = this.tokens();
+    return (t && t.account) || null;
+  };
+
+  Auth.prototype.connected = function () {
+    var t = this.tokens();
+    return !!(t && (t.refresh_token || (t.expires_at && t.expires_at > Date.now())));
+  };
+
+  Auth.prototype.disconnect = function () {
+    this.store.del(this.key);
+    this.store.del(this.pkceKey);
+  };
+
+  Auth.prototype.begin = async function () {
+    var pk = await pkcePair();
+    var state = randomString(16);
+    this.store.set(this.pkceKey, JSON.stringify({ verifier: pk.verifier, state: state, at: Date.now() }));
+    var parts = [
+      'client_id=' + encodeURIComponent(this.cfg.clientId),
+      'response_type=code',
+      'redirect_uri=' + encodeURIComponent(this.redirectUri()),
+      'response_mode=query',
+      'scope=' + encodeURIComponent(this.cfg.scopes || ''),
+      'state=' + encodeURIComponent(state),
+      'code_challenge=' + encodeURIComponent(pk.challenge),
+      'code_challenge_method=S256'
+    ];
+    var extra = this.p.extra || {};
+    for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) parts.push(encodeURIComponent(k) + '=' + encodeURIComponent(extra[k]));
+    root.location.assign(this.p.authorize(this.cfg.tenant) + '?' + parts.join('&'));
+  };
+
+  Auth.prototype._post = async function (body) {
+    var r;
+    try {
+      r = await root.fetch(this.p.token(this.cfg.tenant), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body
+      });
+    } catch (e) { throw SyncError('network', (e && e.message) || 'token request failed'); }
+    var j = parseJson(await r.text());
+    if (!r.ok || !j || !j.access_token) {
+      var msg = (j && (j.error_description || j.error)) || ('token HTTP ' + r.status);
+      throw SyncError('auth', String(msg).split('\r\n')[0]);
+    }
+    return j;
+  };
+
+  Auth.prototype._save = function (j, previous) {
+    var t = {
+      access_token: j.access_token,
+      refresh_token: j.refresh_token || (previous && previous.refresh_token) || null,
+      expires_at: Date.now() + ((j.expires_in || 3600) - 120) * 1000,
+      scope: j.scope || (previous && previous.scope) || null,
+      account: (previous && previous.account) || null
+    };
+    this.store.set(this.key, JSON.stringify(t));
+    return t;
+  };
+
+  // Called on every load: finishes the sign-in if the page came back with ?code=
+  Auth.prototype.complete = async function (href) {
+    var url;
+    try { url = new URL(href || root.location.href); } catch (e) { return null; }
+    var code = url.searchParams.get('code');
+    var err = url.searchParams.get('error');
+    if (!code && !err) return null;
+    var saved = parseJson(this.store.get(this.pkceKey));
+    var state = url.searchParams.get('state');
+    var clean = function () {
+      try { history.replaceState(null, '', url.pathname + (url.hash || '')); } catch (e) { /* ignore */ }
+    };
+    if (err) { clean(); throw SyncError('auth', url.searchParams.get('error_description') || err); }
+    if (!saved || !state || saved.state !== state) {
+      clean();
+      throw SyncError('auth', 'sign-in state mismatch, please try again');
+    }
+    var j = await this._post([
+      'client_id=' + encodeURIComponent(this.cfg.clientId),
+      'grant_type=authorization_code',
+      'code=' + encodeURIComponent(code),
+      'redirect_uri=' + encodeURIComponent(this.redirectUri()),
+      'code_verifier=' + encodeURIComponent(saved.verifier)
+    ].join('&'));
+    var t = this._save(j, null);
+    this.store.del(this.pkceKey);
+    clean();
+    t.account = await this._me(t.access_token);
+    this.store.set(this.key, JSON.stringify(t));
+    return t.account;
+  };
+
+  Auth.prototype._me = async function (token) {
+    try {
+      var r = await root.fetch(this.p.me, { headers: { Authorization: 'Bearer ' + token } });
+      var j = parseJson(await r.text());
+      if (j) return this.p.account(j);
+    } catch (e) { /* the account label is a nicety, not a requirement */ }
+    return null;
+  };
+
+  Auth.prototype.token = async function (force) {
+    var t = this.tokens();
+    if (!t) throw SyncError('auth', 'not signed in');
+    if (!force && t.expires_at && t.expires_at > Date.now()) return t.access_token;
+    if (!t.refresh_token) throw SyncError('auth', 'the sign-in expired, please connect again');
+    var j = await this._post([
+      'client_id=' + encodeURIComponent(this.cfg.clientId),
+      'grant_type=refresh_token',
+      'refresh_token=' + encodeURIComponent(t.refresh_token)
+    ].join('&'));
+    return this._save(j, t).access_token;
+  };
+
+  /* ------------------------------------------- Google Identity Services (browser only) */
+
+  // The only secret-free way to get a Google token in a page. Google hands out a one-hour
+  // access token and renews it silently while the page is open; there is no refresh token,
+  // so the phone syncs while the app is open. The PC build does not use this: it keeps a
+  // refresh token in the main process (see main.js).
+  function GisAuth(cfg, store) {
+    this.cfg = cfg || {};
+    this.store = store;
+    this.key = 'pharmacy-sync-tokens';
+    this.script = 'https://accounts.google.com/gsi/client';
+  }
+
+  GisAuth.prototype._load = function () {
+    var self = this;
+    return new Promise(function (resolve, reject) {
+      if (root.google && root.google.accounts && root.google.accounts.oauth2) return resolve();
+      if (!root.document) return reject(SyncError('auth', 'no browser'));
+      var existing = root.document.querySelector('script[data-gis]');
+      if (existing) { existing.addEventListener('load', function () { resolve(); }); return; }
+      var s = root.document.createElement('script');
+      s.src = self.script; s.async = true; s.setAttribute('data-gis', '1');
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(SyncError('auth', 'could not load Google sign-in')); };
+      root.document.head.appendChild(s);
+    });
+  };
+
+  GisAuth.prototype._request = async function (prompt) {
+    await this._load();
+    var self = this;
+    return new Promise(function (resolve, reject) {
+      var client = root.google.accounts.oauth2.initTokenClient({
+        client_id: self.cfg.clientId,
+        scope: self.cfg.scopes,
+        callback: function (r) {
+          if (r && r.access_token) resolve(r);
+          else reject(SyncError('auth', (r && (r.error_description || r.error)) || 'sign-in was cancelled'));
+        },
+        error_callback: function (e) {
+          reject(SyncError('auth', (e && (e.message || e.type)) || 'sign-in was cancelled'));
+        }
+      });
+      try { client.requestAccessToken({ prompt: prompt || '' }); }
+      catch (e) { reject(e); }
+    });
+  };
+
+  GisAuth.prototype._read = function () {
+    var t = parseJson(this.store && this.store.get(this.key));
+    return (t && typeof t === 'object') ? t : null;
+  };
+
+  GisAuth.prototype._save = async function (r, previous) {
+    var t = {
+      access_token: r.access_token,
+      expires_at: Date.now() + ((r.expires_in || 3600) - 120) * 1000,
+      account: (previous && previous.account) || null,
+      gis: true
+    };
+    if (!t.account) t.account = await this._me(t.access_token);
+    this.store.set(this.key, JSON.stringify(t));
+    return t;
+  };
+
+  GisAuth.prototype._me = async function (token) {
+    try {
+      var r = await root.fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + token } });
+      var j = parseJson(await r.text());
+      if (j) return { name: j.name || '', email: j.email || '' };
+    } catch (e) { /* label only */ }
+    return null;
+  };
+
+  GisAuth.prototype.connected = function () { return !!this._read(); };
+  GisAuth.prototype.account = function () { var t = this._read(); return (t && t.account) || null; };
+  GisAuth.prototype.complete = async function () { return null; };   // no redirect to finish
+
+  GisAuth.prototype.begin = async function () {
+    var r = await this._request('consent');
+    var t = await this._save(r, null);
+    return t.account;
+  };
+
+  GisAuth.prototype.token = async function (force) {
+    var t = this._read();
+    if (!force && t && t.expires_at && t.expires_at > Date.now()) return t.access_token;
+    var r = await this._request('');                       // silent when his Google session is live
+    return (await this._save(r, t)).access_token;
+  };
+
+  GisAuth.prototype.disconnect = function () {
+    var t = this._read();
+    try {
+      if (t && t.access_token && root.google && root.google.accounts && root.google.accounts.oauth2) {
+        root.google.accounts.oauth2.revoke(t.access_token, function () {});
+      }
+    } catch (e) { /* best effort */ }
+    this.store.del(this.key);
+  };
+
+  /* ------------------------------------------------------------- transports */
+
+  // browser / PWA: fetch straight to Graph with a bearer token
+  function browserRequest(auth) {
+    return async function (method, url, opts) {
+      opts = opts || {};
+      var token = await auth.token();
+      var headers = { Authorization: 'Bearer ' + token };
+      if (opts.headers) for (var k in opts.headers) if (Object.prototype.hasOwnProperty.call(opts.headers, k)) headers[k] = opts.headers[k];
+      var res;
+      try {
+        res = await root.fetch(url, { method: method, headers: headers, body: opts.body });
+      } catch (e) { throw SyncError('network', (e && e.message) || 'network error'); }
+      if (res.status === 401) {                       // token died early: refresh once, then retry
+        token = await auth.token(true);
+        headers.Authorization = 'Bearer ' + token;
+        try {
+          res = await root.fetch(url, { method: method, headers: headers, body: opts.body });
+        } catch (e) { throw SyncError('network', (e && e.message) || 'network error'); }
+      }
+      var text = await res.text();
+      var out = {};
+      try { res.headers.forEach(function (v, k) { out[k] = v; }); } catch (e) { /* no header iteration */ }
+      return { status: res.status, headers: out, text: text };
+    };
+  }
+
+  // Electron: the main process holds the tokens and makes the call
+  function bridgeRequest(bridge) {
+    return async function (method, url, opts) {
+      opts = opts || {};
+      var r;
+      try {
+        r = await bridge.graph({ method: method, url: url, body: opts.body == null ? null : opts.body, headers: opts.headers || {} });
+      } catch (e) { throw SyncError('network', (e && e.message) || 'network error'); }
+      if (!r || typeof r.status !== 'number') {
+        if (r && r.error === 'network') throw SyncError('network', 'network error');
+        throw SyncError('network', (r && r.error) || 'no response');
+      }
+      return { status: r.status, headers: r.headers || {}, text: r.text || '' };
+    };
+  }
+
+  return {
+    DATA_NAME: DATA_NAME,
+    Engine: Engine,
+    Drive: Drive,
+    GoogleDrive: GoogleDrive,
+    Auth: Auth,
+    GisAuth: GisAuth,
+    PROVIDERS: PROVIDERS,
+    browserRequest: browserRequest,
+    bridgeRequest: bridgeRequest,
+    sha256Hex: sha256Hex,
+    stamp: stamp,
+    conflictName: conflictName,
+    isEmptyDoc: isEmptyDoc,
+    SyncError: SyncError
+  };
+});
+
+</script>
+<script>
+/* صفحة سياسة الخصوصية: نفس الملف، بدون أي حاجة زيادة. تفتح بالرابط ?privacy=1
+   ومحتاجاها لمزامنة Google (Google بتطلب رابط سياسة خصوصية عام). */
+function showPrivacyPage(){
+ var h='<div style="max-width:760px;margin:0 auto;padding:28px 18px;font-family:system-ui,\'Segoe UI\',Tahoma,sans-serif;line-height:1.9;color:#14201f;direction:rtl">'+
+ '<h1 style="font-size:22px;margin:0 0 6px">سياسة الخصوصية — برنامج حسابات الصيدلية</h1>'+
+ '<p style="color:#5b6b69;font-size:13px;margin:0 0 18px">آخر تحديث: ديسمبر 2026</p>'+
+ '<p>البرنامج ده تطبيق لحسابات الموردين بيعمل على الكمبيوتر والموبايل. الصفحة دي بتقول بالظبط البرنامج بيعمل إيه ببيانات Google.</p>'+
+ '<h2 style="font-size:16px;color:#0b7a6c;margin:22px 0 6px">البرنامج بيقرا إيه</h2>'+
+ '<p>صلاحية واحدة بس: <code style="direction:ltr;display:inline-block">drive.file</code>. معناها إن البرنامج بيقدر يشوف ويعدّل الملفات اللي هو نفسه عملها في Google Drive، ومش بيشوف غيرها. عمليًا ده ملف بيانات واحد اسمه pharmacy-data.json جوه مجلد اسمه «حسابات الصيدلية»، وملفات نسخ احتياطية من نفس النوع البرنامج بيعملها لو حصل تعارض بين جهازين.</p>'+
+ '<h2 style="font-size:16px;color:#0b7a6c;margin:22px 0 6px">البرنامج مابيعملهوش</h2>'+
+ '<p>مابيشوفش أي ملف تاني في Drive، ومابيقراش البريد ولا جهات الاتصال ولا التقويم، ومابيبعتش البيانات لأي سيرفر تابع للبرنامج، ومفيش إعلانات ولا تتبع.</p>'+
+ '<h2 style="font-size:16px;color:#0b7a6c;margin:22px 0 6px">البيانات بتتحفظ فين</h2>'+
+ '<p>على جهاز المستخدم، وفي حساب Google بتاعه جوه Google Drive. مفيش مكان تالت.</p>'+
+ '<h2 style="font-size:16px;color:#0b7a6c;margin:22px 0 6px">تسجيل الدخول</h2>'+
+ '<p>بيتم عند Google مباشرةً. البرنامج مابياخدش ولا بيحتفظ بكلمة سر حساب Google.</p>'+
+ '<h2 style="font-size:16px;color:#0b7a6c;margin:22px 0 6px">إلغاء الوصول</h2>'+
+ '<p>من صفحة أذونات حسابك على Google: <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a> تقدر تشيل وصول البرنامج في أي وقت، وبعدها البرنامج مابيقدرش يوصل لحاجة في Drive.</p>'+
+ '</div>';
+ document.body.className='';document.body.innerHTML=h;
+}
 (function(){
+if(/[?&]privacy/.test(location.search)){showPrivacyPage();return}
 var KEY='pharmacy-accounts-v1',db={accounts:[],sel:null};
 var FS=window.pharmacyDB,_src='main',_corrupt='',_mirror=false;
 try{var _l=FS&&FS.load();
@@ -726,7 +1634,7 @@ if(typeof db.grace!=='number')db.grace=7;
 function mig(){db.accounts.forEach(function(a){(a.tx||[]).forEach(function(t){if(t.type==='open'&&t.note==='رصيد من البرنامج السابق')t.note=''})})}
 mig();db.trash=(db.trash||[]).filter(function(x){return Date.now()-x.ts<2592e6});
 var _svT,_dirty=false,_dbV=0,_svTry=0,_svTmr=null,_svWarn=0;
-function save(){_dbV++;_dirty=true;clearTimeout(_svT);_svT=setTimeout(function(){_svTry=0;flushSave()},300)}
+function save(){_dbV++;_dirty=true;clearTimeout(_svT);_svT=setTimeout(function(){_svTry=0;flushSave()},300);try{syncTouch()}catch(e){}}
 window.addEventListener('beforeunload',function(){flushSave()});window.addEventListener('pagehide',function(){flushSave()});
 /* A failed write keeps the data marked unsaved: it is retried a few times, and again on the next save. */
 function flushSave(){
@@ -744,7 +1652,7 @@ function flushSave(){
  }
  schedBackup()
 }
-if(window.__PHARMACY_TEST__)window.__pharmTest={save:save,flush:flushSave,dirty:function(){return _dirty},tries:function(){return _svTry},src:function(){return _src},corrupt:function(){return _corrupt},mirror:function(){return _mirror}};
+if(window.__PHARMACY_TEST__)window.__pharmTest={save:save,flush:flushSave,dirty:function(){return _dirty},tries:function(){return _svTry},src:function(){return _src},corrupt:function(){return _corrupt},mirror:function(){return _mirror},data:function(){return db},setData:function(d){db=cleanDb(d);render();save()}};
 function calcVal(v){var s=dig(v).replace(/[×xX]/g,'*').replace(/÷/g,'/').replace(/\s+/g,''),i=0;if(!s)return NaN;
  function ex(){var r=te();while(s[i]==='+'||s[i]==='-'){var o=s[i++],t=te();r=o==='+'?r+t:r-t}return r}
  function te(){var r=fa();while(s[i]==='*'||s[i]==='/'){var o=s[i++],t=fa();r=o==='*'?r*t:r/t}return r}
@@ -1374,8 +2282,9 @@ function applyPerms(){var b=document.body;['tx','edit','del','acc','delacc'].for
  var c=document.getElementById('usrChip');if(!c)return;if(!auth){c.style.display='none';return}c.style.display='';
  c.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>'+(ROLE==='emp'?esc(empName()):'المدير')+'</span>';
  c.title=ROLE==='emp'?'الموظف: '+empName()+' — '+permTxt(EMP):'المدير: '+auth.user}
-function unlock(){lockEl.style.display='none';document.body.classList.remove('locked');document.body.classList.toggle('isemp',ROLE==='emp');applyPerms();if(ROLE==='emp'){var vb=sp.querySelector('[data-st="v"]');if(vb)vb.click();setTimeout(function(){toast('أهلًا '+empName()+' — '+permTxt(EMP))},300)}render();idleReset();setTimeout(newCheck,900);try{if(!localStorage.getItem('pharmacy-tour-v1'))setTimeout(tourStart,700)}catch(e){}}
+function unlock(){lockEl.style.display='none';document.body.classList.remove('locked');document.body.classList.toggle('isemp',ROLE==='emp');applyPerms();if(ROLE==='emp'){var vb=sp.querySelector('[data-st="v"]');if(vb)vb.click();setTimeout(function(){toast('أهلًا '+empName()+' — '+permTxt(EMP))},300)}render();idleReset();setTimeout(newCheck,900);try{if(!localStorage.getItem('pharmacy-tour-v1'))setTimeout(tourStart,700)}catch(e){}try{syncStart()}catch(e){}}
 function showLock(mode){
+ try{syncStop()}catch(e){}
  var F={login:['u','p'],setup:['u','p','p2'],recover:['c','u','p','p2'],change:['o','u','p','p2']},
  T={login:'تسجيل الدخول',setup:'إنشاء حساب الدخول (أول مرة)',recover:'استعادة الحساب بكود الاستعادة',change:'تغيير بيانات الدخول'},
  nw=mode==='recover'||mode==='change',
@@ -1784,7 +2693,7 @@ var TOUR=[
  ['#modeSeg','مختصر أو كل التفاصيل','مختصر بيوري الأساسيات. كل التفاصيل بتضيف أرقام الشهر والرسوم وباقي أعمدة الجدول.'],
  ['#nbDay','حركة يوم','كل الفواتير والدفع والمرتجعات اللي اتسجلت في يوم معين.'],
  ['#alBtn','التنبيهات','هنا بيظهر الموردين المتأخرين واللي ميعاد دفعهم قرّب.'],
- ['#setBtn','الإعدادات','المظهر والنسخ الاحتياطي والطباعة وتغيير كلمة السر.'],
+ ['#setBtn','الإعدادات','المظهر والنسخ الاحتياطي والمزامنة مع OneDrive والطباعة وتغيير كلمة السر.'],
  ['#sideBtn','قائمة الحسابات','لو عايز تشوف كل الحسابات على جنب وأنت جوه حساب، اضغط هنا.'],
  ['#helpBtn','المساعدة','من هنا تلاقي الجولات، واختصارات الكيبورد، ودليل الاستخدام.']];
 var tourI=0,tourL=[],tourEl=document.createElement('div');tourEl.id='tour';tourEl.className='np';document.documentElement.appendChild(tourEl);
@@ -1829,7 +2738,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='5',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='6',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -1878,6 +2787,12 @@ function showHelp(){dlg('المساعدة','<div class="hlist"><button class="se
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'6',items:[
+  'مزامنة مع OneDrive: البيانات بتتحفظ في ملف واحد جوه OneDrive، وأي حركة تتسجل على الموبايل بتظهر على الكمبيوتر والعكس.',
+  'المزامنة اختيارية ومقفولة لحد ما توصل حساب Microsoft من الإعدادات ← OneDrive. لو مقفولة، البرنامج بيشتغل زي ما هو بالظبط.',
+  'تسجيل الدخول بحساب Microsoft من غير أي كلمة سر محفوظة جوه البرنامج (PKCE)، وعلى الكمبيوتر التوكن نفسه مابيدخلش الشاشة.',
+  'لو الجهازين سجلوا في نفس الوقت، مفيش حاجة بتضيع: نسخة الجهاز التاني بتتحفظ في ملف منفصل جنب ملف البيانات، والبرنامج بيقولك أنهي نسخة اللي شغالة.',
+  'لو النت قطع، البرنامج بيكمل شغل عادي على النسخة اللي على الجهاز، وبيزامن أول ما النت يرجع.']},
  {v:'5',items:[
   'بقى فيه خانة بحث واحدة: اكتب اسم الحساب، والنتيجة تظهر في الجدول وفي قائمة الحسابات لو فاتحها.',
   'القائمة الرئيسية بقت أهدى: أهم رقمين في المختصر، وأربع أرقام بس في كل التفاصيل. بدّل العرض من جنب الجدول، والبرنامج بيفتكر اختيارك.',
@@ -2042,8 +2957,219 @@ function showLoadBanner(){
  var x=document.getElementById('loadBannerX');
  if(x)x.onclick=function(){if(b.parentNode)b.parentNode.removeChild(b);document.body.classList.remove('has-banner');document.body.style.removeProperty('--bkH')};
 }
+/* ===== مزامنة OneDrive (v6) =====
+   المحرك نفسه في sync.js (نفس الملف بيشتغل على الكمبيوتر وعلى الموبايل).
+   على الكمبيوتر: تسجيل الدخول وملفات التوكن وطلبات Graph كلها في main.js، والصفحة مابتشوفش أي توكن.
+   على الويب: PKCE من الصفحة نفسها والتوكن في المتصفح.
+   المزامنة اختيارية: لو مفيش اتصال أو الزرار مقفول، البرنامج بيشتغل زي ما هو بالظبط. */
+var SYNC_ON_KEY='pharmacy-sync-on',SYNC_STATE_KEY='pharmacy-sync-state',SYNC_DEV_KEY='pharmacy-sync-dev';
+var syncCfg=(window.PHARMACY_SYNC_CONFIG||{}),syncBridge=window.pharmacySync||null;
+var syncGoogle=(syncCfg.provider==='google'),syncLabel=syncGoogle?'Google Drive':'OneDrive';
+var syncEngine=null,syncAuth=null,syncStatus={phase:'off'},syncAccount=null,syncAnnounced='';
+
+function syncTouch(){if(syncEngine)try{syncEngine.touch()}catch(e){}}
+function syncSerialize(){var o={};Object.keys(db).forEach(function(k){if(k!=='sel')o[k]=db[k]});return JSON.stringify(o)}
+function syncGetState(){try{return JSON.parse(localStorage.getItem(SYNC_STATE_KEY)||'null')}catch(e){return null}}
+function syncSetState(s){try{localStorage.setItem(SYNC_STATE_KEY,JSON.stringify(s))}catch(e){}}
+function syncIsOn(){try{return localStorage.getItem(SYNC_ON_KEY)==='1'}catch(e){return false}}
+function syncSetOn(v){try{if(v)localStorage.setItem(SYNC_ON_KEY,'1');else localStorage.removeItem(SYNC_ON_KEY)}catch(e){}}
+function syncDeviceId(){
+ var d='';try{d=localStorage.getItem(SYNC_DEV_KEY)||''}catch(e){}
+ if(!d){d=(window.pharmacyDB?'pc':'phone')+'-'+Math.random().toString(36).slice(2,6);try{localStorage.setItem(SYNC_DEV_KEY,d)}catch(e){}}
+ return d}
+/* مابنستبدلش البيانات تحت إيد المستخدم: لو فيه نافذة مفتوحة، السحب بيستنى. */
+function syncCanApply(){return !(dlgEl&&dlgEl.style.display==='flex')&&!document.body.classList.contains('locked')}
+function syncApplyRemote(text){
+ var d;try{d=JSON.parse(text)}catch(e){return null}
+ if(!d||!Array.isArray(d.accounts))return null;
+ var sel=db.sel;d.sel=null;db=cleanDb(d);mig();
+ db.sel=(sel&&db.accounts.some(function(a){return a.id===sel}))?sel:null;
+ var j=JSON.stringify(db);
+ try{localStorage.setItem(KEY,j)}catch(e){}
+ try{if(FS&&FS.save(j)===false){}}catch(e){}
+ _dirty=false;_dbV++;
+ try{render()}catch(e){}
+ return syncSerialize()}
+function syncConfirmFirst(remoteText,localText){
+ return new Promise(function(res){
+  var n=0,m=0;
+  try{n=(JSON.parse(remoteText).accounts||[]).length}catch(e){}
+  try{m=(JSON.parse(localText).accounts||[]).length}catch(e){}
+  dlg('فيه ملف بيانات على OneDrive',
+   '<p style="line-height:1.9;margin:0 0 10px">على OneDrive فيه ملف بيانات فيه <b class="num">'+n+'</b> حساب، وعلى الجهاز ده <b class="num">'+m+'</b> حساب.</p>'+
+   '<p style="line-height:1.9;margin:0">تبدأ بأنهي نسخة؟ النسخة التانية هتتحفظ في ملف منفصل جنب ملف البيانات، فمفيش حاجة بتضيع.</p>',
+   [['نسخة OneDrive','sec',function(){res('remote')}],['نسخة الجهاز ده','',function(){res('local')}]],true);
+ });
+}
+function syncIsConfigured(){return !!(window.PharmacySync&&syncCfg&&syncCfg.clientId&&!/^PENDING/.test(syncCfg.clientId))}
+function syncMakeAuth(){
+ if(syncAuth)return syncAuth;
+ var S=window.PharmacySync;
+ var st={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},
+   set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}},
+   del:function(k){try{localStorage.removeItem(k)}catch(e){}}};
+ /* Google في المتصفح: Google Identity Services (مفيش سر في الصفحة). غير كده: كود + PKCE. */
+ syncAuth=syncGoogle?new S.GisAuth({clientId:syncCfg.clientId,scopes:syncCfg.scopes},st)
+  :new S.Auth({provider:syncCfg.provider||'microsoft',clientId:syncCfg.clientId,tenant:syncCfg.tenant,scopes:syncCfg.scopes,redirectUri:syncCfg.webRedirect},st);
+ return syncAuth}
+function syncBuild(){
+ if(syncEngine)return syncEngine;
+ if(!syncIsConfigured())return null;
+ var S=window.PharmacySync,request;
+ if(syncBridge&&syncBridge.graph)request=S.bridgeRequest(syncBridge);
+ else request=S.browserRequest(syncMakeAuth());
+ syncEngine=new S.Engine({
+  drive:(syncCfg.provider==='google')
+   ?new S.GoogleDrive({request:request,folderName:syncCfg.folderName||'حسابات الصيدلية'})
+   :new S.Drive({request:request}),
+  name:syncCfg.dataFile||'pharmacy-data.json',
+  deviceId:syncDeviceId(),
+  getText:syncSerialize,
+  applyText:syncApplyRemote,
+  canApply:syncCanApply,
+  confirmFirst:syncConfirmFirst,
+  getState:syncGetState,
+  setState:syncSetState,
+  lastConflict:syncLastConflict(),
+  onStatus:function(st){syncStatus=st;if(st.conflict&&st.conflict.name)syncRememberConflict(st.conflict);syncAnnounce(st);syRender()}
+ });
+ return syncEngine}
+function syncLastConflict(){try{return JSON.parse(localStorage.getItem('pharmacy-sync-conflict')||'null')}catch(e){return null}}
+function syncRememberConflict(c){try{localStorage.setItem('pharmacy-sync-conflict',JSON.stringify(c))}catch(e){}}
+function syncAccountNow(){
+ if(syncBridge&&syncBridge.status)return syncBridge.status().then(function(r){return (r&&r.connected&&r.account)||null}).catch(function(){return null});
+ if(!syncIsConfigured())return Promise.resolve(null);
+ return Promise.resolve(syncMakeAuth().account());
+}
+function syncStart(){
+ if(!syncIsConfigured()||!syncIsOn()){syRender();return Promise.resolve(false)}
+ return syncAccountNow().then(function(acc){
+  if(!acc){syRender();return false}
+  syncAccount=acc;var e=syncBuild();
+  if(!e)return false;
+  e.setEnabled(true);syRender();return true;
+ });
+}
+function syncStop(){if(syncEngine)syncEngine.setEnabled(false);syRender()}
+function syncConnect(){
+ if(!syncIsConfigured()){notify('المزامنة مش متاحة في النسخة دي');return}
+ if(syncBridge&&syncBridge.connect){
+  var b=document.getElementById('syConnect');
+  if(b){b.disabled=true;b.textContent='جاري فتح صفحة الدخول…'}
+  syncBridge.connect().then(function(r){
+   if(b)b.disabled=false;
+   if(!r||!r.ok){syRender();notify('تعذر الاتصال بحساب '+(syncGoogle?'Google':'Microsoft')+(r&&r.error?' — '+r.error:''));return}
+   syncAccount=r.account||null;syncSetOn(true);
+   syncStart().then(function(){syRender();toast('تم الاتصال بـ '+syncLabel)});
+  }).catch(function(e){if(b)b.disabled=false;syRender();notify('تعذر الاتصال: '+((e&&e.message)||e))});
+  return;
+ }
+ syncSetOn(true);
+ var b2=document.getElementById('syConnect');if(b2){b2.disabled=true;b2.textContent='جاري تسجيل الدخول…'}
+ syncMakeAuth().begin().then(function(acc){
+  if(b2)b2.disabled=false;
+  if(acc){syncAccount=acc;syncStart().then(function(){syRender();toast('تم الاتصال بـ '+syncLabel)})}
+  else{syncSetOn(false);syRender()}
+ }).catch(function(e){
+  if(b2)b2.disabled=false;syncSetOn(false);syRender();
+  notify('تعذر تسجيل الدخول: '+((e&&e.message)||e));
+ });
+}
+function syncDisconnect(){
+ ask('هيتم فصل المزامنة عن '+syncLabel+'. البيانات اللي على الجهاز مش هتتغير، والملف اللي على '+syncLabel+' هيفضل زي ما هو.',function(){
+  syncSetOn(false);
+  var done=function(){if(syncEngine)syncEngine.setEnabled(false);syncEngine=null;syncAccount=null;syncStatus={phase:'off'};syRender();toast('تم قطع الاتصال')};
+  if(syncBridge&&syncBridge.disconnect)syncBridge.disconnect().then(done).catch(done);
+  else{if(syncAuth)syncAuth.disconnect();done()}
+ },'قطع الاتصال','dng');
+}
+function syncNow(){
+ if(!syncIsConfigured()||!syncIsOn()){notify('المزامنة مش متصلة');return}
+ syncAccountNow().then(function(acc){
+  if(acc)syncAccount=acc;
+  var e=syncBuild();if(!e)return null;
+  var was=e.enabled;e.setEnabled(true);
+  return was?e.runNow():null;
+ }).then(function(r){
+  if(r&&(r.result==='push'||r.result==='pull'||r.result==='none'))toast(r.result==='none'?'البيانات متزامنة بالفعل':'تم التزامن');
+  else if(r&&r.result==='conflict')toast('حصل تعارض واتحفظت النسختين');
+  else if(r&&r.result==='offline')toast('مفيش اتصال بالنت — هيتم الرفع أول ما يرجع');
+  syRender();
+ }).catch(function(e){notify('تعذر التزامن: '+((e&&e.message)||e))});
+}
+function syncAnnounce(st){
+ if(!st)return;
+ if(st.phase==='conflict'&&st.conflict&&st.conflict.name&&syncAnnounced!=='c:'+st.conflict.name){
+  syncAnnounced='c:'+st.conflict.name;
+  try{toast('تعارض: نسخة الجهاز التاني اتحفظت في ملف '+st.conflict.name)}catch(e){}
+  return;
+ }
+ if(st.lastResult==='pull'&&st.lastAt&&syncAnnounced!=='p:'+st.lastAt){
+  syncAnnounced='p:'+st.lastAt;
+  try{toast('وصل تحديث من '+syncLabel)}catch(e){}
+ }
+}
+function syTime(ts){if(!ts)return '';var d=new Date(ts);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+function syncPhaseText(){
+ var p=(syncStatus&&syncStatus.phase)||'off';
+ if(p==='syncing')return 'بيتم التزامن…';
+ if(p==='ok')return 'البيانات متزامنة';
+ if(p==='conflict')return 'آخر مزامنة فيها تعارض — النسختين محفوظتين';
+ if(p==='offline')return 'مفيش اتصال — هيتم الرفع أول ما النت يرجع';
+ if(p==='auth')return 'محتاج تسجيل دخول تاني';
+ if(p==='error')return 'آخر محاولة فشلت — البرنامج بيحاول تاني لوحده';
+ return 'المزامنة متوقفة';
+}
+function syRender(){
+ var box=document.getElementById('syStat');if(!box)return;
+ var cfgd=syncIsConfigured(),conn=!!syncAccount,h='';
+ if(!cfgd){
+  h='<div style="color:var(--mute);line-height:1.8">المزامنة مش متاحة في النسخة دي.</div>';
+ }else if(!conn){
+  h='<div style="line-height:1.85">المزامنة مقفولة. لما توصل حساب '+(syncGoogle?'Google':'Microsoft')+'، بياناتك بتتحفظ في ملف واحد جوه '+syncLabel+'، وأي حركة تتسجل على جهاز بتظهر على التاني.</div>';
+ }else{
+  h='<div style="line-height:1.9">متصل: <b>'+esc((syncAccount&&(syncAccount.email||syncAccount.name))||'')+'</b><br>'+esc(syncPhaseText());
+  if(syncStatus&&syncStatus.lastAt)h+=' <small>('+syTime(syncStatus.lastAt)+')</small>';
+  if(syncStatus&&syncStatus.pending)h+='<br><small>فيه تغييرات لسه بتترفع</small>';
+  h+='</div>';
+  if(syncStatus&&syncStatus.conflict&&syncStatus.conflict.name){
+   h+='<div style="margin-top:8px;line-height:1.8;font-size:12px;border-top:1px solid var(--line);padding-top:8px">آخر تعارض: نسخة الجهاز التاني اتحفظت في ملف <span class="fn">'+esc(syncStatus.conflict.name)+'</span>، والنسخة اللي شغالة هي نسخة الجهاز ده.</div>';
+  }
+ }
+ box.innerHTML=h;
+ var b=document.getElementById('syConnect');if(b)b.style.display=(cfgd&&!conn)?'':'none';
+ var t=document.getElementById('syOn');if(t){t.checked=conn&&syncIsOn();t.disabled=!conn}
+ var n=document.getElementById('syNow');if(n)n.style.display=conn?'':'none';
+ var o=document.getElementById('syOff');if(o)o.style.display=conn?'':'none';
+}
+function syncBoot(){
+ var tab=document.getElementById('syTab'),ttl=document.getElementById('syTitle'),c=document.getElementById('syConnect'),nt=document.getElementById('syNote');
+ if(tab)tab.textContent=syncGoogle?'Google Drive':'OneDrive';
+ if(ttl)ttl.textContent='مزامنة '+(syncGoogle?'Google Drive':'OneDrive');
+ if(c){c.onclick=syncConnect;c.textContent='الاتصال بحساب '+(syncGoogle?'Google':'Microsoft')}
+ if(nt)nt.textContent=syncGoogle?'الملف بيتحفظ جوه Google Drive في مجلد «حسابات الصيدلية». البرنامج بيشوف بس الملفات اللي عملها بنفسه.':'الملف بيتحفظ في مجلد البرنامج جوه OneDrive (Apps/PharmacyAccounts). البرنامج مابيشوفش باقي ملفاتك.';
+ var s=document.getElementById('syOn');if(s)s.onchange=function(){
+  if(s.checked){syncSetOn(true);syncStart().then(function(ok){if(!ok)syRender()})}
+  else{syncSetOn(false);if(syncEngine)syncEngine.setEnabled(false);syRender()}
+ };
+ var n=document.getElementById('syNow');if(n)n.onclick=syncNow;
+ var o=document.getElementById('syOff');if(o)o.onclick=syncDisconnect;
+ syRender();
+ if(!syncBridge&&window.PharmacySync&&syncIsConfigured()){
+  if(syncGoogle)return;
+  syncMakeAuth().complete().then(function(acc){
+   if(!acc)return;
+   syncAccount=acc;syncSetOn(true);
+   if(!document.body.classList.contains('locked'))syncStart().then(function(){syRender()});
+  }).catch(function(e){notify('تعذر إكمال تسجيل الدخول: '+((e&&e.message)||e))});
+ }
+ window.addEventListener('online',function(){if(syncEngine&&syncEngine.enabled)syncEngine.runNow()});
+ document.addEventListener('visibilitychange',function(){if(!document.hidden&&syncEngine&&syncEngine.enabled)syncEngine.runNow()});
+}
+
 showLoadBanner();
 bkInit();
+try{syncBoot()}catch(e){}
 render();
 if(auth&&sessOk())unlock();else showLock(auth?'login':'setup');
 /* ===== hint bubble: anchored to its trigger, flipped to stay on screen, never drawn over the data ===== */
