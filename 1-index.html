@@ -726,7 +726,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
  <link rel="apple-touch-icon" href="apple-touch-icon.png">
- <script>window.PHARMACY_BUILD_VERSION='7.1.0';</script>
+ <script>window.PHARMACY_BUILD_VERSION='7.1.1';</script>
 </head>
 <body class="locked">
 <div id="lock" style="display:none"></div>
@@ -1910,7 +1910,9 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   GisAuth.prototype.complete = async function () { return null; };   // no redirect to finish
 
   GisAuth.prototype.begin = async function () {
-    var r = await this._request('consent');
+    /* prompt '' = Google بيسأل بس لما يكون لازم. 'consent' كان بيعرض شاشة الموافقة كل مرة،
+       وده اللي كان بيخلي الموبايل يطلب حساب Google من جديد على طول. */
+    var r = await this._request('');
     var t = await this._save(r, null);
     return t.account;
   };
@@ -1920,6 +1922,14 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     if (!force && t && t.expires_at && t.expires_at > Date.now()) return t.access_token;
     var r = await this._request('');                       // silent when his Google session is live
     return (await this._save(r, t)).access_token;
+  };
+
+  /* تجديد صامت: بيرجّع توكن جديد لو Google مش محتاج يسأل، وغير كده null بدل ما يرمي */
+  GisAuth.prototype.silent = async function () {
+    var t = this._read();
+    if (t && t.expires_at && t.expires_at > Date.now()) return t.access_token;
+    try { var r = await this._request(''); return (await this._save(r, t)).access_token; }
+    catch (e) { return null; }
   };
 
   GisAuth.prototype.disconnect = function () {
@@ -2853,7 +2863,7 @@ function applyPerms(){var b=document.body;['tx','edit','del','acc','delacc'].for
  var c=document.getElementById('usrChip');if(!c)return;if(!auth){c.style.display='none';return}c.style.display='';
  c.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>'+(ROLE==='emp'?esc(empName()):esc(auth&&auth.mname?auth.mname:'مدير الحسابات'))+'</span>';
  c.title=ROLE==='emp'?'الموظف: '+empName()+' — '+permTxt(EMP):'مدير الحسابات: '+auth.user}
-function unlock(){lockEl.style.display='none';document.body.classList.remove('locked');ELEV=false;ELEV_UNTIL=0;if(ELEV_TMR){clearInterval(ELEV_TMR);ELEV_TMR=null};document.body.classList.toggle('isemp',ROLE==='emp');applyPerms();try{if(!localStorage.getItem('pharmacy-tour-v1'))setTimeout(tourStart,700)}catch(e){}if(ROLE==='emp'){var vb=sp.querySelector('[data-st="v"]');if(vb)vb.click();setTimeout(function(){toast('أهلًا '+empName()+' — '+permTxt(EMP))},300)}render();idleReset();setTimeout(newCheck,900);try{syncStart()}catch(e){}}
+function unlock(){lockEl.style.display='none';document.body.classList.remove('locked');ELEV=false;ELEV_UNTIL=0;if(ELEV_TMR){clearInterval(ELEV_TMR);ELEV_TMR=null};document.body.classList.toggle('isemp',ROLE==='emp');applyPerms();try{if(!localStorage.getItem('pharmacy-tour-v1'))setTimeout(tourStart,700)}catch(e){}if(ROLE==='emp'){var vb=sp.querySelector('[data-st="v"]');if(vb)vb.click();setTimeout(function(){toast('أهلًا '+empName()+' — '+permTxt(EMP))},300)}render();idleReset();setTimeout(newCheck,900);try{syncStartQuiet()}catch(e){}}
 var PK=null;
 function ini2(s){var w=String(s||'').trim().split(/\s+/)[0]||'';return w.slice(0,2)}
 function userList(){
@@ -3443,7 +3453,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='7.1.0',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='7.1.1',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -3545,6 +3555,11 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'7.1.1',items:[
+  'المزامنة على الموبايل بقت تفضل متصلة: تقفل الصفحة وتفتحها تاني وتلاقي حساب Google زي ما هو، مش هيسألك تدخل تاني كل مرة.',
+  'التوكن بيتجدد لوحده في الخلفية من غير شاشة موافقة، والاتصال بيتقطع بس لو انت قطعت الاتصال، أو شلت الإذن من حساب Google، أو مسحت بيانات المتصفح.',
+  'مفيش أي تغيير في مكان بياناتك: نفس الملف جوه مجلد «حسابات الصيدلية» على Drive، ونفس زراير «مزامنة الآن» و«قطع الاتصال».']},
+
  {v:'7.1.0',items:[
   '«شرح البرنامج» بقى جولة واحدة على البرنامج كله: 14 خطوة بالترتيب من القائمة الرئيسية لحد الأمان وكلمة السر. بتشتغل لوحدها أول مرة، وتقدر تعيدها من المساعدة في أي وقت.',
   'الجولتين القديمين اتشالوا خلاص.',
@@ -3893,6 +3908,29 @@ function syncAccountNow(){
  if(!syncIsConfigured())return Promise.resolve(null);
  return Promise.resolve(syncMakeAuth().account());
 }
+/* على الموبايل مفيش نافذة من غير لمسة: لو التوكن منتهي، بنفضل متصلين وبنستنى أول لمسة،
+   وبعدها التجديد بيحصل صامت. لو التوكن لسه صالح، بنزامن على طول زي الكمبيوتر. */
+function syncTokenFresh(){
+ try{var t=JSON.parse(localStorage.getItem('pharmacy-sync-tokens')||'null');return !!(t&&t.expires_at&&t.expires_at>Date.now())}catch(e){return false}
+}
+function syncStartQuiet(){
+ if(!syncIsConfigured()||!syncIsOn()){syRender();return Promise.resolve(false)}
+ return syncAccountNow().then(function(acc){
+  if(!acc){syRender();return false}
+  syncAccount=acc;
+  if(!syncStatus||syncStatus.phase==='off')syncStatus={phase:'idle'};
+  /* الكمبيوتر (bridge) مالوش نوافذ، وكذلك مزامنة مايكروسوفت: بيبدأوا على طول. التأجيل للمتصفح مع Google بس */
+  if(syncBridge||!syncGoogle||syncTokenFresh())return syncStart();
+  var e=syncBuild();if(!e)return false;
+  e.enabled=true;syRender();
+  var once=function(){
+   document.removeEventListener('pointerdown',once,true);document.removeEventListener('keydown',once,true);
+   e.runNow().then(function(){syRender()}).catch(function(){syRender()});
+  };
+  document.addEventListener('pointerdown',once,true);document.addEventListener('keydown',once,true);
+  return true;
+ });
+}
 function syncStart(){
  if(!syncIsConfigured()||!syncIsOn()){syRender();return Promise.resolve(false)}
  return syncAccountNow().then(function(acc){
@@ -3969,6 +4007,7 @@ function syncPhaseText(){
  if(p==='ok')return 'البيانات متزامنة';
  if(p==='conflict')return syncConflictShown()?'فيه حاجة محتاجة قرارك تحت':'البيانات متزامنة';
  if(p==='offline')return 'مفيش اتصال — هيتم الرفع أول ما النت يرجع';
+ if(p==='idle')return 'جاهز للتزامن';
  if(p==='auth')return 'محتاج تسجيل دخول تاني';
  if(p==='error')return 'آخر محاولة فشلت — البرنامج بيحاول تاني لوحده';
  return 'المزامنة متوقفة';
