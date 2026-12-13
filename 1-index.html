@@ -1665,7 +1665,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
         var applied = await this._apply(remote0.text,text);
         if (applied === null) throw SyncError('apply', 'could not apply the OneDrive copy');
         await this._pulled(et, applied);
-        return this._done('conflict', { conflict: { name: copy, at: this.now(), kept: 'remote', unique:true } });
+        return this._done('pull', { conflict: { name: copy, at: this.now(), kept: 'remote', unique:true } });
       }
       if (choice === null || choice === undefined) {this._clearTimers();this._queued=false;this._blocked=true;this._emit({phase:'choice',pending:false});return {result:'cancelled'};}
       if(this.drive.recoveryCopy){
@@ -1675,7 +1675,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
         if(result.status===412||result.status===409)throw this._recoveryError('race',this._recovery);
         if(result.status>=400)throw SyncError('graph','push HTTP '+result.status+apiMessage(result),result);
         this._saved(result,h,text);
-        return this._done('conflict',{conflict:{name:previous.name,unique:true,kept:'local',at:this.now()}});
+        return this._done('conflict',{conflict:{name:previous.name,unique:!(isPlain(mine)&&isPlain(theirs)&&jsonSubset(theirs,mine)),kept:'local',at:this.now()}});
       }
       return await this._conflict(text, h, depth);
     }
@@ -1770,6 +1770,16 @@ body.has-banner .topbar{top:var(--bkH,52px)}
         return this._done('pull');
       }
       if(this.drive.recoveryCopy){
+        // A copy that adds no new content is not a conflict. Check the subset before
+        // considering a write; a newer cloud superset can be adopted safely even with no base.
+        var localDoc=parseJson(text), remoteDoc=parseJson(remote.text);
+        if(isPlain(localDoc)&&isPlain(remoteDoc)&&Array.isArray(localDoc.accounts)&&Array.isArray(remoteDoc.accounts)&&jsonSubset(localDoc,remoteDoc)){
+          if(!this.canApply())return this._postpone();
+          var adopted=await this._apply(remote.text,text);
+          if(adopted===null)throw SyncError('apply','could not adopt the Drive copy');
+          await this._pulled(remote.eTag||meta.eTag||meta.cTag,adopted);
+          return this._done('pull');
+        }
         var st=this.getState()||{}, saved=st.recovery;
         if(!saved || saved.hash!==h){saved=await this.drive.recoveryCopy(this.name,text,this.deviceId);saved.hash=h;this.setState(Object.assign({},st,{recovery:saved}));}
         // A missing base (e.g. >300k chars) or an unmergeable change must not choose a winner.
@@ -3736,10 +3746,11 @@ function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
  {v:'3.0.2',items:[
-  'كشف الحساب والمتأخرات أوضح على الموبايل، من غير سحب يمين وشمال.',
-  'الفترة المقلوبة بتترفض، وأسماء الحسابات الطويلة بتترفض قبل الحفظ بدل قصّها.',
+  'لو Drive رفض البحث أو رجّع نتيجة ملتبسة، المزامنة بتقف من غير ما تعمل ملف حسابات تاني.',
+  'على ويندوز، لو ملف الحسابات الأساسي تالف، البرنامج بيفتح نسخة سليمة منه لو موجودة.',
   'قفل نافذة أول مزامنة بيأجل الاختيار لحد ما تضغط «مزامنة الآن».',
-  'لو Drive رفض البحث أو رجّع نتيجة ملتبسة، المزامنة بتقف من غير ما تعمل نسخة بيانات تانية.']},
+  'كشف الحساب والمتأخرات أوضح على الموبايل، من غير سحب يمين وشمال.',
+  'الفترة المقلوبة بتترفض، وأسماء الحسابات الطويلة بتترفض قبل الحفظ بدل قصّها.']},
  {v:'3.0.1',items:[
   'المزامنة بتحفظ نسخة آمنة قبل الرفع وبتوقف الكتابة لو النسختين مختلفتين ومش ممكن دمجهم.',
   'حماية الحفظ من كتابة تبويب تاني، وتنبيه واضح لو التخزين فشل.',
@@ -4089,9 +4100,9 @@ function syncAnnounce(st){
   if(!old){old=document.createElement('div');old.id='syncSaveWarning';old.className='np';old.setAttribute('role','alert');old.style.cssText='background:#8a2511;color:white;padding:8px;text-align:center;';document.body.prepend(old)}
   old.textContent=st.code==='dup'?'المزامنة وقفت: على Drive ملفات أو مجلدات بأسماء متكررة أو نتيجة غير مؤكدة. سجلات الحسابات ما اتغيرتش.':'المزامنة وقفت لتفادي ضياع البيانات. شوف اسم نسخة الاسترجاع في الإعدادات ← المزامنة والنسخ.';
  }else if(old&&(st.phase==='ok'||st.phase==='off'))old.remove();
- if(st.phase==='conflict'&&st.conflict&&st.conflict.name&&st.conflict.unique===true&&syncAnnounced!=='c:'+st.conflict.name){
+ if(st.conflict&&st.conflict.name&&st.conflict.unique===true&&syncAnnounced!=='c:'+st.conflict.name){
   syncAnnounced='c:'+st.conflict.name;
-  try{toast('تعارض: نسخة الجهاز التاني اتحفظت في ملف '+st.conflict.name)}catch(e){}
+  try{toast((st.conflict.kept==='remote'?'نسخة الجهاز ده اتحفظت في ملف ':'نسخة الجهاز التاني اتحفظت في ملف ')+st.conflict.name)}catch(e){}
   return;
  }
  if(st.lastResult==='pull'&&st.lastAt&&syncAnnounced!=='p:'+st.lastAt){
