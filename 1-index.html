@@ -132,6 +132,8 @@ main{min-width:0}
   display:flex;align-items:center;gap:8px;margin-inline-end:8px;
   font-size:15px;font-weight:700;color:var(--ink);white-space:nowrap;
 }
+.topbar .syncrefresh{display:none;align-items:center;justify-content:center;width:24px;height:24px;padding:0;border:1px solid var(--line);background:transparent;border-radius:50%;font-size:14px;line-height:1;color:var(--mute);cursor:pointer;margin-inline-start:6px;vertical-align:middle}
+.topbar .syncrefresh.busy{opacity:.5}
 .topbar .syncchip{display:none;align-items:center;font-size:11.5px;line-height:1.6;color:var(--mute);white-space:nowrap;margin-inline-start:8px;vertical-align:middle}
 .topbar .brand i{
   width:28px;height:28px;border-radius:9px;flex:none;
@@ -752,14 +754,14 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
  <link rel="apple-touch-icon" href="apple-touch-icon.png">
- <meta name="version" content="3.0.4">
- <script>window.PHARMACY_BUILD_VERSION='3.0.4';</script>
+ <meta name="version" content="3.0.5">
+ <script>window.PHARMACY_BUILD_VERSION='3.0.5';</script>
 </head>
 <body class="locked">
 <div id="lock" style="display:none"></div>
 <div class="topbar np" id="topbar">
  <button id="sideBtn" title="إظهار / إخفاء قائمة الحسابات الجانبية"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="lb">الحسابات</span></button>
- <span class="brand"><i>+</i>حسابات الصيدلية</span><span id="syncChip" class="syncchip" style="display:none"></span>
+ <span class="brand"><i>+</i>حسابات الصيدلية</span><span id="syncChip" class="syncchip" style="display:none"></span><button id="syncRefresh" class="syncrefresh" style="display:none" title="تحديث المزامنة الآن" aria-label="تحديث المزامنة الآن">⟳</button>
  <div class="nav"><button id="nbHome" data-nav="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="lb">القائمة الرئيسية</span></button><button id="nbDay" data-nav="day"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg><span class="lb">حركة يوم</span></button><button id="nbSum" data-nav="sum" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span class="lb">إجمالي المديونية</span></button></div>
  <span class="sp"></span>
  <div class="tools">
@@ -3719,7 +3721,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='3.0.4',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='3.0.5',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -3822,6 +3824,12 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'3.0.5',items:[
+  'المزامنة بقت أسرع: البرنامج بيبص على الملف كل ثانية، والتغيير بيتنزل على الجهاز التاني في حوالي ثانية.',
+  'الحفظ بيطلع على Drive في أقل من ربع ثانية، ولو سجلت كذا حركة ورا بعض بيطلعوا مرة واحدة.',
+  'مؤشر الحالة بقى هادي: بيفضل «متزامن» وبيقول «بيتم التزامن» بس لما فيه حاجة بتترفع أو بتنزل فعلاً.',
+  'زرار تحديث صغير جنب المؤشر: بيزامن فورًا وبيقوم أي وقفة، وبيقول تم أو مفيش جديد أو السبب.',
+  'البحث بيتوقف لما البرنامج في الخلفية، وبيزامن فورًا أول ما ترجع له.']},
  {v:'3.0.4',items:[
   'التغيير بيوصل للجهاز التاني في ثواني: البرنامج بيبص على ملف Drive كل 5 ثواني طول ما البرنامج مفتوح.',
   'بعد كل حفظ التغيير بيترفع في ثانية تقريبًا، والبرنامج بيبص على الملف تاني على طول بعده.',
@@ -4065,8 +4073,9 @@ function syncBuild(){
    ?new S.GoogleDrive({request:request,folderName:syncCfg.folderName||'حسابات الصيدلية'})
    :new S.Drive({request:request}),
   name:syncCfg.dataFile||'pharmacy-data.json',
-  pollMs:5000,
+  pollMs:1000,
   pushFollowMs:300,
+  touchDelay:200,
   deviceId:syncDeviceId(),
   getText:function(){if(!_tabHeld||_dirty||_localProblem)throw window.PharmacySync.SyncError('local','local changes are not saved');return syncSerialize()},
   applyText:syncApplyRemote,
@@ -4221,7 +4230,7 @@ function syncChip(){
  var el=document.getElementById('syncChip');if(!el)return;
  if(!syncIsConfigured()||!syncIsOn()||!syncAccount){el.style.display='none';return}
  var p=(syncStatus&&syncStatus.phase)||'off',txt='',col='var(--mute)';
- if(p==='syncing'){txt='بيتم التزامن';col='var(--mute)'}
+ if(p==='syncing'){if(syncStatus&&syncStatus.busy){txt='بيتم التزامن';col='var(--mute)'}else{txt='متزامن';col='#2e7d32'}}
  else if(p==='ok'){txt='متزامن';col='#2e7d32'}
  else if(p==='offline'){txt='مفيش نت';col='#b26a00'}
  else if(p==='auth'){txt='محتاج دخول';col='#b26a00'}
@@ -4232,6 +4241,31 @@ function syncChip(){
  else {el.style.display='none';return}
  el.style.display='inline-flex';
  el.innerHTML='<i style="width:7px;height:7px;border-radius:50%;background:'+col+';display:inline-block;margin-inline-end:5px"></i>'+esc(txt);
+ var rb=document.getElementById('syncRefresh');
+ if(rb){rb.style.display='inline-flex';rb.style.color=(p==='error'||p==='auth'||p==='offline')?'#b26a00':'var(--mute)'}
+}
+/* زرار التحديث: بيزامن فورًا، بيفك الوقفة زي «مزامنة الآن»، وبيقول النتيجة بالظبط. */
+function syncRefreshNow(){
+ if(!syncIsConfigured()||!syncIsOn()){notify('المزامنة مش متصلة');return}
+ var rb=document.getElementById('syncRefresh');if(rb)rb.classList.add('busy');
+ Promise.resolve().then(function(){
+  return syncAccountNow().then(function(acc){
+   if(acc)syncAccount=acc;
+   var e=syncBuild();if(!e)return null;
+   if(!e.enabled)e.enabled=true;
+   e._blocked=false;e._fails=0;
+   return e.runNow();
+  });
+ }).then(function(r){
+  if(rb)rb.classList.remove('busy');
+  syRender();syncChip();
+  if(!r)return;
+  if(r.result==='push')toast('تم رفع التغييرات');
+  else if(r.result==='pull')toast('وصل تحديث من '+syncLabel);
+  else if(r.result==='none')toast('مفيش جديد — كله متزامن');
+  else if(r.result==='offline')toast('مفيش اتصال بالنت');
+  else if(r.result==='error')notify('المزامنة ماخلصتش: '+((r.error&&r.error.message)||''));
+ }).catch(function(e){if(rb)rb.classList.remove('busy');notify('تعذر التزامن: '+((e&&e.message)||e))});
 }
 function syncPhaseText(){
  var p=(syncStatus&&syncStatus.phase)||'off';
@@ -4303,6 +4337,7 @@ function syncBoot(){
   else{syncSetOn(false);if(syncEngine)syncEngine.setEnabled(false);syRender()}
  };
  var n=document.getElementById('syNow');if(n)n.onclick=syncNow;
+ var rf=document.getElementById('syncRefresh');if(rf)rf.onclick=syncRefreshNow;
  var o=document.getElementById('syOff');if(o)o.onclick=syncDisconnect;
  syRender();
  if(!syncBridge&&window.PharmacySync&&syncIsConfigured()){
