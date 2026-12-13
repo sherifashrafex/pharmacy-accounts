@@ -691,6 +691,32 @@ body.has-banner .topbar{top:var(--bkH,52px)}
 #tour p{margin:0 0 14px;line-height:1.8;font-size:14px}
 #tour .tnav{display:flex;gap:6px;align-items:center}
 #tour .tnav>span{flex:1;font-size:12.5px;color:var(--mute)}
+@media screen and (max-width:560px){
+ #main{min-width:0}
+ #aStats .stat{min-width:0}
+ #aStats .stat b{overflow-wrap:anywhere}
+ .arToggle{white-space:normal}
+ .accountTools{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+ .accountTools .f{min-width:0;max-width:none;display:block}
+ .accountTools .f:first-child,.accountTools .printActions{grid-column:1/-1}
+ .accountTools input,.accountTools select{min-width:0;width:100%;font-size:14px}
+ .accountTools input{padding-inline:6px}
+ .accountTools #clr{justify-self:start}
+ .accountTools .ddm{max-width:calc(100vw - 36px)}
+ .tw.mobileRowsWrap{width:100%;min-height:0;max-height:none;overflow:visible}
+ table.mobileRows{display:block;width:100%;font-size:13px;line-height:1.45}
+ .mobileRows thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+ .mobileRows tbody,.mobileRows tfoot{display:block}
+ .mobileRows .prn{display:none!important}
+ .mobileRows tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px;padding:9px;border-bottom:1px solid var(--line)}
+ .mobileRows tr:last-child{border-bottom:0}
+ .mobileRows td,.mobileRows tfoot th{display:block;position:static;min-width:0;padding:2px 0;border:0;white-space:normal;overflow-wrap:anywhere;text-align:start;font-size:13px}
+ .mobileRows tbody td:first-child,.mobileRows td[colspan],.mobileRows tfoot th[colspan],.mobileRows .rowActions{grid-column:1/-1}
+ .mobileRows td:empty,.mobileRows th:empty,.mobileRows .rowActions:empty{display:none}
+ .mobileRows td[data-label]:not(:empty)::before,.mobileRows tfoot th[data-label]:not(:empty)::before{content:attr(data-label);display:block;font-weight:600;font-size:11px;color:var(--mute)}
+ .mobileRows .num{white-space:normal;overflow-wrap:anywhere}
+ .mobileRows .rowActions{display:flex;gap:8px;justify-content:start}
+}
 @media (prefers-reduced-motion:reduce){#tour .tspot{transition:none}}
 
 @media print{
@@ -725,8 +751,8 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
  <link rel="apple-touch-icon" href="apple-touch-icon.png">
- <meta name="version" content="3.0.0">
- <script>window.PHARMACY_BUILD_VERSION='3.0.1';</script>
+ <meta name="version" content="3.0.2">
+ <script>window.PHARMACY_BUILD_VERSION='3.0.2';</script>
 </head>
 <body class="locked">
 <div id="lock" style="display:none"></div>
@@ -1225,7 +1251,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     this.base = opts.base || 'https://www.googleapis.com/drive/v3';
     this.upload = opts.upload || 'https://www.googleapis.com/upload/drive/v3';
     this.folderName = opts.folderName || 'حسابات الصيدلية';
-    this._folderId = opts.folderId || null;
+    this._folderId = opts.folderId || null;this._folderFixed=!!opts.folderId;
     this._cache = {};                       // name -> file id (a hint only, never trusted for writes)
   }
 
@@ -1241,54 +1267,53 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   };
 
   GoogleDrive.prototype._q = function (q) {
-    return this.base + '/files?spaces=drive&fields=' + encodeURIComponent('files(id,name,version,createdTime,modifiedTime,mimeType)') +
+    return this.base + '/files?spaces=drive&fields=' + encodeURIComponent('nextPageToken,incompleteSearch,files(id,name,version,createdTime,modifiedTime,mimeType)') +
       '&q=' + encodeURIComponent(q);
   };
 
+  GoogleDrive.prototype._listExact = async function (q) {
+    var rows=[], token='', pages=new Set(), seen=new Set();
+    do {
+      if(pages.has(token))throw SyncError('graph','Drive lookup returned the same page twice');pages.add(token);
+      var r=await this._do('GET',this._q(q)+(token?'&pageToken='+encodeURIComponent(token):''));
+      if(r.status!==200)throw SyncError(r.status===401?'auth':'graph','Drive lookup HTTP '+r.status+apiMessage(r),r);
+      var obj=parseJson(r.text);
+      if(!obj||!Array.isArray(obj.files)||obj.incompleteSearch===true||obj.nextPageToken!=null&&typeof obj.nextPageToken!=='string')throw SyncError('graph','Drive lookup incomplete; no files were created');
+      obj.files.forEach(function(f){if(!f||typeof f.id!=='string'||!f.id)throw SyncError('graph','Drive lookup returned an invalid item');if(!seen.has(f.id)){rows.push(f);seen.add(f.id)}});
+      token=obj.nextPageToken||'';
+    }while(token);
+    return rows;
+  };
+
   GoogleDrive.prototype.folderId = async function () {
-    if (this._folderId) return this._folderId;
-    var name = this.folderName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    var r = await this._do('GET', this._q("name='" + name + "' and mimeType='application/vnd.google-apps.folder' and trashed=false"));
-    // A failed lookup must never be read as "there is no folder": that is how a device ends up
-    // creating a second folder and syncing into its own private copy.
-    if (r.status >= 400) throw SyncError(r.status === 401 ? 'auth' : 'graph', 'folder lookup HTTP ' + r.status + apiMessage(r), r);
-    var j = parseJson(r.text) || {};
-    var files = (j.files || []).slice().sort(function (a, b) {
-      return String(a.createdTime || '').localeCompare(String(b.createdTime || ''));
-    });
-    if (files.length > 1) {
-      // More than one folder can exist (older builds made a new one on every failed attempt).
-      // Every device has to land on the same one: prefer the folder that already holds the data
-      // file, then the oldest, so two devices can never settle on two different folders.
-      for (var i = 0; i < files.length; i++) {
-        var q = "name='" + DATA_NAME.replace(/'/g, "\\'") + "' and '" + files[i].id + "' in parents and trashed=false";
-        var hit = await this._do('GET', this._q(q));
-        if (hit.status >= 400) continue;
-        if (((parseJson(hit.text) || {}).files || []).length) { this._folderId = files[i].id; return this._folderId; }
-      }
-    }
-    if (files.length) { this._folderId = files[0].id; return this._folderId; }
-    // create it once
-    var body = JSON.stringify({ name: this.folderName, mimeType: 'application/vnd.google-apps.folder' });
-    var c = await this._do('POST', this.base + '/files?fields=id', {
-      body: body, headers: { 'Content-Type': 'application/json' }
-    });
-    var cj = parseJson(c.text);
-    if (!cj || !cj.id) throw SyncError('graph', 'could not create the Drive folder' + apiMessage(c), c);
-    this._folderId = cj.id;
-    return this._folderId;
+    // Recheck the uniquely matching folder on each operation; a cached folder can
+    // diverge if another device performed a simultaneous first-time setup.
+    if(this._folderFixed)return this._folderId;
+    if(this._folderPending)return this._folderPending;
+    var self=this;
+    this._folderPending=(async function(){
+      var name=self.folderName.replace(/\\/g, '\\\\').replace(/'/g,"\\'");
+      var q="name='"+name+"' and mimeType='application/vnd.google-apps.folder' and trashed=false";
+      var files=await self._listExact(q);
+      if(files.length>1)throw SyncError('dup','more than one Drive folder uses this name');
+      if(files.length){self._folderId=files[0].id;return self._folderId}
+      var body=JSON.stringify({name:self.folderName,mimeType:'application/vnd.google-apps.folder'});
+      var c=await self._do('POST',self.base+'/files?fields=id',{body:body,headers:{'Content-Type':'application/json'}}), cj=parseJson(c.text);
+      if(c.status>=400||!cj||!cj.id)throw SyncError('graph','could not create the Drive folder'+apiMessage(c),c);
+      // Do not write an independent ledger if another device initialized the same folder.
+      files=await self._listExact(q);
+      if(files.length!==1||files[0].id!==cj.id)throw SyncError('dup','Drive folder creation could not be verified uniquely');
+      self._folderId=cj.id;return self._folderId;
+    })();
+    try{return await this._folderPending}finally{this._folderPending=null}
   };
 
   GoogleDrive.prototype._find = async function (name) {
-    var fid = await this.folderId();
-    var q = "name='" + String(name).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "' and '" + fid + "' in parents and trashed=false";
-    var r = await this._do('GET', this._q(q));
-    if (r.status >= 400) throw SyncError(r.status===401?'auth':'graph','file lookup HTTP '+r.status+apiMessage(r),r);
-    var j = parseJson(r.text);
-    if (!j || !Array.isArray(j.files)) throw SyncError('graph','could not verify the Drive file list');
-    var files = j.files;
-    if (files.length > 1) throw SyncError('dup','more than one Drive file uses this name');
-    return files.length ? files[0] : null;
+    var fid=await this.folderId();
+    var q="name='"+String(name).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+"' and '"+fid+"' in parents and trashed=false";
+    var files=await this._listExact(q);
+    if(files.length>1)throw SyncError('dup','more than one Drive file uses this name');
+    return files.length?files[0]:null;
   };
 
   GoogleDrive.prototype.meta = async function (name) {
@@ -1642,7 +1667,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
         await this._pulled(et, applied);
         return this._done('conflict', { conflict: { name: copy, at: this.now(), kept: 'remote', unique:true } });
       }
-      if (choice === null || choice === undefined) return this._postpone();
+      if (choice === null || choice === undefined) {this._clearTimers();this._queued=false;this._blocked=true;this._emit({phase:'choice',pending:false});return {result:'cancelled'};}
       if(this.drive.recoveryCopy){
         if(!await this._unchanged(text))return this._postpone();
         var previous=await this.drive.recoveryCopy(this.name,remote0.text,this.deviceId);
@@ -2309,13 +2334,13 @@ function form(p,title,btn,noLabel,type){
 
 function statement(a){
  var v=statementRows(a),open=v.open,list=v.list,s=v.sum,last=v.last;
- var h='<div class="tw"><table class="statementTable"><thead><tr><th>التاريخ</th><th>البيان</th><th>الرقم</th><th>فواتير</th><th>مرتجعات</th><th>دفع</th><th>الرصيد</th><th class="np"></th></tr></thead>';
- var openRow=from?'<tr><td>'+D(from)+'</td><td>رصيد سابق</td><td></td><td></td><td></td><td></td><td><b>'+fmt(open)+'</b></td><td class="np"></td></tr>':'';
+ var h='<div class="tw mobileRowsWrap"><table class="statementTable mobileRows"><thead><tr><th>التاريخ</th><th>البيان</th><th>الرقم</th><th>فواتير</th><th>مرتجعات</th><th>دفع</th><th>الرصيد</th><th class="np"></th></tr></thead>';
+ var openRow=from?'<tr><td>'+D(from)+'</td><td>رصيد سابق</td><td></td><td></td><td></td><td></td><td data-label="الرصيد"><b>'+fmt(open)+'</b></td><td class="np"></td></tr>':'';
  var hideN=(!pgAll&&list.length>PGN+20)?list.length-PGN:0;
  var rowH=function(x,btn){var q=x.t,ck=q.type==='open'?(q.amount>=0?'inv':'pay'):q.type,av=Math.abs(q.amount);
   return '<tr><td>'+D(q.date)+'</td><td>'+NAME[q.type]+pmTxt(q)+(q.note?' - '+esc(q.note):'')+'</td><td>'+esc(q.no)+'</td>'+
-  ['inv','ret','pay'].map(function(k){return '<td class="c-'+k+'">'+(ck===k?fmt(av):'')+'</td>'}).join('')+
-  '<td><b>'+fmt(x.run)+'</b></td><td class="np">'+(btn?'<button class="del ed" data-edit="'+q.id+'">تعديل</button><button class="del" data-del="'+q.id+'">حذف</button>':'')+'</td></tr>'};
+  ['inv','ret','pay'].map(function(k){return '<td class="c-'+k+'" data-label="'+NAME[k]+'">'+(ck===k?fmt(av):'')+'</td>'}).join('')+
+  '<td data-label="الرصيد"><b>'+fmt(x.run)+'</b></td><td class="np rowActions">'+(btn?'<button class="del ed" data-edit="'+q.id+'">تعديل</button><button class="del" data-del="'+q.id+'">حذف</button>':'')+'</td></tr>'};
  if(!list.length&&!from)h+='<tbody><tr><td colspan="8" class="empty">'+emp('لا توجد حركات بعد','سجّل أول فاتورة أو دفعة من الخانة اللي فوق')+'</td></tr></tbody>';
  else{
   /* على الشاشة: الأحدث فوق | في الطباعة والـPDF: الأقدم فوق (ترتيب طبيعي) */
@@ -2324,17 +2349,17 @@ function statement(a){
   for(k=0;k<list.length;k++)prn+=rowH(list[k],0);
   h+='<tbody class="scr">'+scr+openRow+'</tbody><tbody class="prn">'+openRow+prn+'</tbody>';
  }
- h+='<tfoot><tr><th colspan="3">الإجمالي في الفترة</th><th>'+fmt(s.inv)+'</th><th>'+fmt(s.ret)+'</th><th>'+fmt(s.pay)+'</th><th>'+fmt(last)+'</th><th class="np"></th></tr></tfoot></table></div>'+(hideN?'<div class="np" style="text-align:center;margin:8px"><button class="sec" data-pg="1">عرض الأقدم ('+hideN+' حركة)</button></div>':'');
+ h+='<tfoot><tr><th colspan="3">الإجمالي في الفترة</th><th data-label="فواتير">'+fmt(s.inv)+'</th><th data-label="مرتجعات">'+fmt(s.ret)+'</th><th data-label="دفع">'+fmt(s.pay)+'</th><th data-label="الرصيد">'+fmt(last)+'</th><th class="np"></th></tr></tfoot></table></div>'+(hideN?'<div class="np" style="text-align:center;margin:8px"><button class="sec" data-pg="1">عرض الأقدم ('+hideN+' حركة)</button></div>':'');
  return h;
 }
 
 function listMatch(t,type){return t.type===type||(t.type==='open'&&((type==='inv'&&t.amount>0)||(type==='pay'&&t.amount<0)))}
 function listOf(a,type){
  var l=sorted(a).filter(function(t){return listMatch(t,type)&&inRange(t)}),sum=0,LB={inv:'رقم الفاتورة',ret:'رقم المرتجع',pay:'رقم الدفع'};
- var h='<div class="tw"><table><thead><tr><th>التاريخ</th><th>المبلغ</th><th>'+LB[type]+'</th><th>ملاحظة</th><th class="np"></th></tr></thead>';
+ var h='<div class="tw mobileRowsWrap"><table class="mobileRows"><thead><tr><th>التاريخ</th><th>المبلغ</th><th>'+LB[type]+'</th><th>ملاحظة</th><th class="np"></th></tr></thead>';
  var hN=(!pgAll&&l.length>PGN+20)?l.length-PGN:0;
  l.forEach(function(q){sum+=Math.abs(q.amount)});
- var rowH=function(q,btn){var av=Math.abs(q.amount);return '<tr><td>'+D(q.date)+'</td><td class="c-'+type+'">'+fmt(av)+'</td><td>'+(q.type==='open'?'رصيد سابق':esc(q.no))+'</td><td>'+esc(q.note)+'</td><td class="np">'+(btn?'<button class="del ed" data-edit="'+q.id+'">تعديل</button><button class="del" data-del="'+q.id+'">حذف</button>':'')+'</td></tr>'};
+ var rowH=function(q,btn){var av=Math.abs(q.amount);return '<tr><td>'+D(q.date)+'</td><td class="c-'+type+'" data-label="المبلغ">'+fmt(av)+'</td><td>'+(q.type==='open'?'رصيد سابق':esc(q.no))+'</td><td>'+esc(q.note)+'</td><td class="np">'+(btn?'<button class="del ed" data-edit="'+q.id+'">تعديل</button><button class="del" data-del="'+q.id+'">حذف</button>':'')+'</td></tr>'};
  if(!l.length)h+='<tbody><tr><td colspan="5" class="empty">'+emp('لا توجد بيانات','')+'</td></tr></tbody>';
  else{
   var scr='',prn='',k;
@@ -2423,10 +2448,10 @@ function agingRaw(a){
 }
 function arrears(a){
  var ag=aging(a),ST={paid:['مسدد','ok'],late:['متأخر','due'],cur:['لم يحن موعده','c-ret']};
- var h='<div class="tw ar"><table><thead><tr><th>'+(termU(a)==='d'?'تاريخ الفاتورة':'الأسبوع (جمعة - خميس)')+'</th><th>آخر يوم سداد</th><th>الفواتير</th><th>المسدد</th><th>المتأخر</th><th>الحالة</th></tr></thead><tbody>';
+ var h='<div class="tw ar mobileRowsWrap"><table class="mobileRows"><thead><tr><th>'+(termU(a)==='d'?'تاريخ الفاتورة':'الأسبوع (جمعة - خميس)')+'</th><th>آخر يوم سداد</th><th>الفواتير</th><th>المسدد</th><th>المتأخر</th><th>الحالة</th></tr></thead><tbody>';
  if(!ag.weeks.length)h+='<tr><td colspan="6" class="empty">'+emp('لا توجد فواتير','')+'</td></tr>';
  ag.weeks.forEach(function(w){var s=ST[w.st];
-  h+='<tr><td>'+(w.open?'رصيد سابق':(w.unit==='d'?D(w.start):D(w.start)+' إلى '+D(addDays(w.start,6))))+'</td><td>'+(w.open?'-':D(w.due))+'</td><td>'+fmt(w.tot)+'</td><td class="c-pay">'+fmt(w.tot-w.rem)+'</td><td><b class="'+s[1]+'">'+fmt(w.rem)+'</b></td><td class="'+s[1]+'">'+s[0]+'</td></tr>'});
+  h+='<tr><td>'+(w.open?'رصيد سابق':(w.unit==='d'?D(w.start):D(w.start)+' إلى '+D(addDays(w.start,6))))+'</td><td data-label="آخر يوم سداد">'+(w.open?'-':D(w.due))+'</td><td data-label="الفواتير">'+fmt(w.tot)+'</td><td data-label="المسدد" class="c-pay">'+fmt(w.tot-w.rem)+'</td><td data-label="المتبقي"><b class="'+s[1]+'">'+fmt(w.rem)+'</b></td><td data-label="الحالة" class="'+s[1]+'">'+s[0]+'</td></tr>'});
  h+='</tbody><tfoot><tr><th colspan="4">إجمالي المتأخرات</th><th class="due" style="font-size:16px">'+fmt(ag.arrears)+'</th><th></th></tr>';
  if(ag.current>0)h+='<tr><th colspan="4">مستحق لم يحن موعده</th><th>'+fmt(ag.current)+'</th><th></th></tr>';
  return h+'</tfoot></table></div>';
@@ -3331,10 +3356,10 @@ function monthRows(a){var first='',last='',tx=posted(a);tx.forEach(function(t){i
  for(var g=0;g<1200;g++){var k=y+'-'+String(m).padStart(2,'0');ks.push(k);if(k>=end)break;m++;if(m>12){m=1;y++}}
  return ks.map(function(k){var st=k+'-01',op=0,adj=0,inv=0,ret=0,pay=0;tx.forEach(function(t){if(t.date<st)op+=sign(t);else if(t.date.slice(0,7)===k){if(t.type==='open')adj+=t.amount;else if(t.type==='inv')inv+=t.amount;else if(t.type==='ret')ret+=t.amount;else if(t.type==='pay')pay+=t.amount}});return{k:k,op:r2(op),inv:r2(inv),ret:r2(ret),pay:r2(pay),adjustment:r2(adj),cl:r2(op+adj+inv-ret-pay)}}).reverse()}
 function monthlyHtml(a){var R=monthRows(a);
- var h='<div class="tw"><table><thead><tr><th>الشهر</th><th>رصيد أول الشهر</th><th>تعديل الرصيد</th><th>فواتير</th><th>مرتجعات</th><th>دفع</th><th>رصيد آخر الشهر</th></tr></thead><tbody>';
+ var h='<div class="tw mobileRowsWrap"><table class="mobileRows"><thead><tr><th>الشهر</th><th>رصيد أول الشهر</th><th>تعديل الرصيد</th><th>فواتير</th><th>مرتجعات</th><th>دفع</th><th>رصيد آخر الشهر</th></tr></thead><tbody>';
  if(!R.length)h+='<tr><td colspan="7" class="empty">'+emp('لا توجد حركات بعد','التقرير الشهري بيظهر بعد أول حركة')+'</td></tr>';
  var s={inv:0,ret:0,pay:0};
- R.forEach(function(r){s.inv+=r.inv;s.ret+=r.ret;s.pay+=r.pay;h+='<tr><td><b>'+mlabel(r.k)+'</b></td><td>'+fmt(r.op)+'</td><td>'+fmt(r.adjustment)+'</td><td class="c-inv">'+fmt(r.inv)+'</td><td class="c-ret">'+fmt(r.ret)+'</td><td class="c-pay">'+fmt(r.pay)+'</td><td><b class="'+(r.cl>0?'bd':'ok')+'">'+fmt(r.cl)+'</b></td></tr>'});
+ R.forEach(function(r){s.inv+=r.inv;s.ret+=r.ret;s.pay+=r.pay;h+='<tr><td><b>'+mlabel(r.k)+'</b></td><td>'+fmt(r.op)+'</td><td data-label="تعديل الرصيد">'+fmt(r.adjustment)+'</td><td class="c-inv" data-label="فواتير">'+fmt(r.inv)+'</td><td class="c-ret" data-label="مرتجعات">'+fmt(r.ret)+'</td><td class="c-pay" data-label="دفع">'+fmt(r.pay)+'</td><td data-label="رصيد آخر الشهر"><b class="'+(r.cl>0?'bd':'ok')+'">'+fmt(r.cl)+'</b></td></tr>'});
  return h+'</tbody><tfoot><tr><th colspan="3">الإجمالي</th><th>'+fmt(s.inv)+'</th><th>'+fmt(s.ret)+'</th><th>'+fmt(s.pay)+'</th><th></th></tr></tfoot></table></div>'}
 function expMonthCsv(a){var r=[['الشهر','رصيد أول الشهر','تعديل الرصيد','فواتير','مرتجعات','دفع','رصيد آخر الشهر']];monthRows(a).forEach(function(x){r.push([x.k,n2(x.op),n2(x.adjustment),n2(x.inv),n2(x.ret),n2(x.pay),n2(x.cl)])});dl('\ufeff'+toCsv(r),'text/csv','تقرير-شهري-'+a.name+'-'+today()+'.csv');lg('تصدير Excel',a.name,'تقرير شهري')}
 function monthAllHtml(){var ks=lastMonths(12).reverse(),M=monthSums(db.accounts,ks);
@@ -3541,6 +3566,7 @@ function openAddAcc(kind){if(!can('acc')){deny();return}kind=kind==='oth'?'oth':
   '<div id="naErr" style="color:var(--red);font-size:13px;min-height:20px;margin-top:6px"></div>',
   [['إلغاء'],['إضافة','',function(){var ne=document.getElementById('naName'),n=ne.value.trim(),er=document.getElementById('naErr');
    if(!n){er.textContent='اكتب الاسم الأول';ne.focus();return false}
+   if(n.length>200){er.textContent='اسم الحساب لازم يكون 200 حرف أو أقل';ne.focus();return false}
    if(db.accounts.some(function(a){return a.name.trim()===n})){er.textContent='الاسم ده موجود قبل كده';ne.focus();return false}
    var av=document.getElementById('naAmt'),v=av.value.trim()?calcVal(av.value):0;if(isNaN(v)){er.textContent='اكتب مبلغ رصيد واضح (مثلاً 12.50) أو سيبه فاضي';av.focus();return false}v=Math.abs(v)*dir;
    var tr=kind==='sup'?termRead('naTerm'):null;if(kind==='sup'&&!tr){er.textContent='اكتب مدة السداد: رقم من 1 لـ 365 يوم، أو من 1 لـ 52 أسبوع';document.getElementById('naTermN').focus();return false}
@@ -3606,7 +3632,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='3.0.1',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='3.0.2',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -3625,6 +3651,7 @@ function editAcc(){var a=acc();if(!a)return;if(!can('acc')){deny();return}var ki
   '<div id="eaErr" style="color:var(--red);font-size:13px;min-height:20px;margin-top:4px"></div>',
   [['إلغاء'],['حفظ','',function(){var g=function(k){return document.getElementById('ea'+k)},n=g('Name').value.trim(),er=g('Err');
    if(!n){er.textContent='اكتب الاسم';g('Name').focus();return false}
+   if(n.length>200){er.textContent='اسم الحساب لازم يكون 200 حرف أو أقل';g('Name').focus();return false}
    if(db.accounts.some(function(x){return x.id!==a.id&&x.name.trim()===n})){er.textContent='فيه حساب تاني بالاسم ده';g('Name').focus();return false}
    var ph=g('Phone').value.trim(),rp=g('Rep').value.trim(),mm=g('Memo').value.trim(),tr=kind==='sup'?termRead('eaTerm'):{n:1,u:'w'};
    if(!tr){er.textContent='اكتب مدة السداد: رقم من 1 لـ 365 يوم، أو من 1 لـ 52 أسبوع';g('TermN').focus();return false}
@@ -3708,6 +3735,11 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'3.0.2',items:[
+  'كشف الحساب والمتأخرات أوضح على الموبايل، من غير سحب يمين وشمال.',
+  'الفترة المقلوبة بتترفض، وأسماء الحسابات الطويلة بتترفض قبل الحفظ بدل قصّها.',
+  'قفل نافذة أول مزامنة بيأجل الاختيار لحد ما تضغط «مزامنة الآن».',
+  'لو Drive رفض البحث أو رجّع نتيجة ملتبسة، المزامنة بتقف من غير ما تعمل نسخة بيانات تانية.']},
  {v:'3.0.1',items:[
   'المزامنة بتحفظ نسخة آمنة قبل الرفع وبتوقف الكتابة لو النسختين مختلفتين ومش ممكن دمجهم.',
   'حماية الحفظ من كتابة تبويب تاني، وتنبيه واضح لو التخزين فشل.',
@@ -3719,13 +3751,7 @@ var VERS=[
   '«عن البرنامج»: الإصدار ونظام التشغيل، ومنه تفتح دليل الاستخدام.',
   'قائمة المساعدة بقت أربع اختيارات قصيرة بدل قايمة طويلة.',
   'دخول بكلمة السر بس من غير اسم مستخدم، وكلمة سر المدير بتفضل على الجهاز مش في الملف المتزامن.',
-  'إصلاح: البرنامج على الموبايل بقى يستجيب للمس، والنسخة الاحتياطية على الموبايل بقت على Drive.']},
- {v:'2.0.0',items:[
-  'مزامنة بين الأجهزة عن طريق Google Drive: ملف واحد جوه مجلد «حسابات الصيدلية»، وأي حركة على جهاز بتظهر على التاني.',
-  'شغل من غير نت، والمزامنة تكمل لوحدها أول ما النت يرجع.',
-  'لو الجهازين عدّلوا في نفس الوقت، الشغلين بيتجمعوا في نسخة واحدة من غير ما تسألك.',
-  'سؤال واحد بس لما حاجة تتحذف من جهاز وتتعدل في التاني، وقرارك بيتحفظ فالجهاز التاني بينفّذه لوحده.',
-  'المزامنة على الموبايل بتفضل متصلة بعد ما تقفل الصفحة، ومش بتسألك حساب Google كل مرة.']}
+  'إصلاح: البرنامج على الموبايل بقى يستجيب للمس، والنسخة الاحتياطية على الموبايل بقت على Drive.']}
 ];
 function showNew(){
  var h='<div style="color:var(--mute);font-size:13px">الإصدار الحالي: <b class="num">'+esc(APPV)+'</b></div>';
@@ -3812,7 +3838,7 @@ if(window.pharmacyBackup&&window.pharmacyBackup.list){bkL.style.display='';bkL.o
 function impParse(txt){var out=[],bad=0,dup=0,seen={};db.accounts.forEach(function(a){seen[a.name.trim()]=1});
  String(txt||'').split(/\r?\n/).forEach(function(l,i){if(!l.trim())return;var c=l.indexOf('\t')>-1?l.split('\t'):l.indexOf(';')>-1?l.split(';'):l.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map(function(x){return x.replace(/,$/,'')});
   c=c.map(function(x){return String(x||'').trim().replace(/^"|"$/g,'').replace(/""/g,'"').trim()});var n=c[0],v=c.length>1&&c[1]!==''?calcVal(c[1]):0;
-  if(!n){bad++;return}if(isNaN(v)){if(i===0&&!out.length)return;bad++;return}if(seen[n]){dup++;return}seen[n]=1;out.push({n:n.slice(0,200),v:r2(v)})});return{l:out,bad:bad,dup:dup}}
+  if(!n||n.length>200){bad++;return}if(isNaN(v)){if(i===0&&!out.length)return;bad++;return}if(seen[n]){dup++;return}seen[n]=1;out.push({n:n,v:r2(v)})});return{l:out,bad:bad,dup:dup}}
 document.getElementById('impSup').onclick=function(){if(ROLE==='emp')return;sp.style.display='none';
  dlg('استيراد موردين من Excel','<p style="margin:0 0 8px;color:var(--mute);line-height:1.8">في Excel خلّي اسم المورد في عمود، والرصيد السابق في العمود اللي جنبه. ظلّل الخانات وانسخها (Ctrl+C)، والصقها هنا (Ctrl+V). أو اختار ملف CSV.</p><textarea id="isTxt" rows="8" placeholder="شركة المتحدة&#9;5000&#10;ابن سينا&#9;0"></textarea><div class="row" style="margin-top:8px"><select id="isKind"><option value="sup">موردين</option><option value="oth">حسابات أخرى</option></select><button class="sec" id="isFileB">اختيار ملف CSV</button></div><input type="file" id="isFile" accept=".csv,.txt" style="display:none"><div id="isPrev" style="font-size:13px;margin-top:8px;color:var(--mute);line-height:1.8"></div>',
  [['إلغاء'],['استيراد','',function(){var r=impParse(document.getElementById('isTxt').value),k=document.getElementById('isKind').value;if(!r.l.length){document.getElementById('isPrev').textContent='مفيش أسماء جديدة تتضاف';return false}
@@ -4061,7 +4087,7 @@ function syncAnnounce(st){
  var old=document.getElementById('syncSaveWarning');
  if(st.phase==='error'&&(st.code==='race'||st.code==='diverged'||st.code==='dup')){
   if(!old){old=document.createElement('div');old.id='syncSaveWarning';old.className='np';old.setAttribute('role','alert');old.style.cssText='background:#8a2511;color:white;padding:8px;text-align:center;';document.body.prepend(old)}
-  old.textContent=st.code==='dup'?'المزامنة وقفت: على Drive أكتر من ملف بيانات بنفس الاسم. الملفات زي ما هي.':'المزامنة وقفت لتفادي ضياع البيانات. شوف اسم نسخة الاسترجاع في الإعدادات ← المزامنة والنسخ.';
+  old.textContent=st.code==='dup'?'المزامنة وقفت: على Drive ملفات أو مجلدات بأسماء متكررة أو نتيجة غير مؤكدة. سجلات الحسابات ما اتغيرتش.':'المزامنة وقفت لتفادي ضياع البيانات. شوف اسم نسخة الاسترجاع في الإعدادات ← المزامنة والنسخ.';
  }else if(old&&(st.phase==='ok'||st.phase==='off'))old.remove();
  if(st.phase==='conflict'&&st.conflict&&st.conflict.name&&st.conflict.unique===true&&syncAnnounced!=='c:'+st.conflict.name){
   syncAnnounced='c:'+st.conflict.name;
@@ -4081,6 +4107,7 @@ function syncPhaseText(){
  if(p==='conflict')return syncConflictShown()?'فيه حاجة محتاجة قرارك تحت':'البيانات متزامنة';
  if(p==='offline')return 'مفيش اتصال — هيتم الرفع أول ما النت يرجع';
  if(p==='idle')return 'جاهز للتزامن';
+ if(p==='choice')return 'تم تأجيل الاختيار. اضغط «مزامنة الآن» لما تبقى جاهز تختار النسخة.';
  if(p==='auth')return 'محتاج تسجيل دخول تاني';
  if(p==='error'){if(syncStatus.code==='race'||syncStatus.code==='diverged'||syncStatus.code==='dup')return 'المزامنة وقفت لتفادي ضياع البيانات. راجع النسختين قبل ما تكمل.';if(syncStatus.code==='local')return 'المزامنة مستنية حفظ البيانات على الجهاز.';return 'آخر محاولة فشلت — البرنامج بيحاول تاني لوحده'}
  return 'المزامنة متوقفة';
