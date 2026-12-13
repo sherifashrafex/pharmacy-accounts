@@ -13,12 +13,6 @@
     sp.clear=function(){var ks=[],i;for(i=0;i<this.length;i++){ks.push(this.key(i))}
       for(i=0;i<ks.length;i++){if(String(ks[i]).indexOf(P)===0){r.call(this,ks[i])}}};
   }catch(e){}
-  try{
-    if(/[?&]reset/.test(location.search)){try{localStorage.removeItem('lic:unlocked')}catch(e){}}
-    var lic=JSON.parse(localStorage.getItem('lic:unlocked')||'null');
-    if(lic&&check(lic.phone,lic.code)==='ok'){document.documentElement.className+=' lic-unlocked'}
-    else if(lic){try{localStorage.removeItem('lic:unlocked')}catch(e){}}
-  }catch(e){}
 })();
 </script>
 <style>
@@ -36,11 +30,61 @@ html:not(.lic-unlocked) body{overflow:hidden!important}
 #licGate input:focus{outline:2px solid rgba(11,122,108,.35);border-color:#0b7a6c}
 #licGate button{width:100%;font:inherit;font-size:16px;font-weight:700;padding:13px 14px;border:0;border-radius:12px;background:#0b7a6c;color:#fff}
 #licGate button:active{background:#095f55}
-#licGate button:disabled{opacity:.6}
 #licGate .lic-msg{min-height:20px;font-size:13px;color:#6b7c7a;margin:8px 0 0}
 #licGate .lic-msg.err{color:#b3261e}
 #licGate .lic-note{font-size:12px;color:#6b7c7a;text-align:center;margin:16px 0 0;line-height:1.7}
 </style>
+<script src="nacl-fast.min.js"></script>
+<script>
+(function(){
+ 'use strict';
+ var PUB='oWBAoeJ6AFzb7VrvkeB/lFr2V3JF1wgV3Kzi6HyuaC0=';
+ var B32='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+ function lat(s){return String(s||'')
+  .replace(/[\u0660-\u0669]/g,function(d){return String.fromCharCode(d.charCodeAt(0)-1632+48)})
+  .replace(/[\u06F0-\u06F9]/g,function(d){return String.fromCharCode(d.charCodeAt(0)-1776+48)})}
+ function dig(s){return lat(s).replace(/[^0-9]/g,'')}
+ function norm(v){var d=dig(v);if(!d)return '';if(d.indexOf('0020')===0)d=d.slice(4);if(d.length===12&&d.indexOf('20')===0)d='0'+d.slice(2);if(d.length===10&&d.indexOf('1')===0)d='0'+d;return d}
+ function valid(v){return /^01[0-9]{9}$/.test(norm(v))}
+ function cleanCode(c){return lat(c).toUpperCase().replace(/[^0-9A-Z]/g,'')}
+ function b64(s){var bin=atob(s),o=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)o[i]=bin.charCodeAt(i);return o}
+ function b32decode(s){var bits=0,val=0,out=[];for(var i=0;i<s.length;i++){var idx=B32.indexOf(s[i]);if(idx<0)continue;val=(val<<5)|idx;bits+=5;if(bits>=8){out.push((val>>>(bits-8))&255);bits-=8}}return new Uint8Array(out)}
+ function check(phone,code){
+  var p=norm(phone);
+  if(!valid(p))return 'phone';
+  var c=cleanCode(code);
+  if(c.length<100)return 'code';
+  var sig=b32decode(c);
+  if(sig.length!==64)return 'code';
+  var msg=new TextEncoder().encode('PHARMA-LIC|v1|'+p);
+  try{ return nacl.sign.detached.verify(msg,sig,b64(PUB))?'ok':'bad' }catch(e){ return 'code' }
+ }
+ /* حالة الفتح: لو محفوظة، لازم الكود يتأكد تاني قبل ما البرنامج يبان */
+ try{
+  if(/[?&]reset\b/.test(location.search)){localStorage.removeItem('lic:unlocked')}
+  var lic=JSON.parse(localStorage.getItem('lic:unlocked')||'null');
+  if(lic&&check(lic.phone,lic.code)==='ok'){document.documentElement.className+=' lic-unlocked'}
+  else if(lic){localStorage.removeItem('lic:unlocked')}
+ }catch(e){}
+
+ document.addEventListener('DOMContentLoaded',function(){
+  var $=function(id){return document.getElementById(id)};
+  function msg(el,t,err){el.textContent=t||'';el.className='lic-msg'+(err?' err':'')}
+  var ph=$('licPhone'), cd=$('licCode');
+  if(!ph||!cd)return;
+  ph.addEventListener('input',function(){var v=dig(ph.value);if(v!==ph.value)ph.value=v});
+  $('licBtn').addEventListener('click',function(){
+   var r=check(ph.value,cd.value);
+   if(r==='phone'){msg($('licMsg'),'اكتب رقم موبايل صحيح (11 رقم يبدأ بـ 01).',true);return}
+   if(r==='code'){msg($('licMsg'),'الكود مش مظبوط. انسخه كامل من الرسالة.',true);return}
+   if(r==='bad'){msg($('licMsg'),'الكود ده مش للرقم ده.',true);return}
+   try{localStorage.setItem('lic:unlocked',JSON.stringify({phone:norm(ph.value),code:cleanCode(cd.value),at:Date.now()}))}catch(e){}
+   msg($('licMsg'),'',false);
+   document.documentElement.className+=' lic-unlocked';
+  });
+ });
+})();
+</script>
 
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -778,7 +822,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
    <label for="licPhone">رقم الموبايل</label>
    <input id="licPhone" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="15" placeholder="01xxxxxxxxx" dir="ltr" autocomplete="tel">
    <label for="licCode">كود التفعيل</label>
-   <input id="licCode" type="text" inputmode="numeric" autocapitalize="characters" autocomplete="off" placeholder="الكود اللي وصلك" dir="ltr">
+   <input id="licCode" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="الكود اللي وصلك" dir="ltr">
    <button id="licBtn" type="button">فتح البرنامج</button>
    <div class="lic-msg" id="licMsg" role="status" aria-live="polite"></div>
   </div>
@@ -4100,51 +4144,6 @@ if(auth&&sessOk())unlock();else showLock(auth?'login':'setup');
  window.addEventListener('resize',function(){hide()});
  window.addEventListener('beforeprint',function(){hide()});
 })();
-})();
-</script>
-<script src="nacl-fast.min.js"></script>
-<script>
-(function(){
- 'use strict';
- var PUB='oWBAoeJ6AFzb7VrvkeB/lFr2V3JF1wgV3Kzi6HyuaC0=';
- var B32='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
- function lat(s){return String(s||'').replace(/[٠-٩]/g,function(d){return String.fromCharCode(d.charCodeAt(0)-1632+48)}).replace(/[۰-۹]/g,function(d){return String.fromCharCode(d.charCodeAt(0)-1776+48)})}
- function dig(s){return lat(s).replace(/[^0-9]/g,'')}
- function norm(v){var d=dig(v);if(!d)return '';if(d.indexOf('0020')===0)d=d.slice(4);if(d.length===12&&d.indexOf('20')===0)d='0'+d.slice(2);if(d.length===10&&d.indexOf('1')===0)d='0'+d;return d}
- function valid(v){return /^01[0-9]{9}$/.test(norm(v))}
- function b64(s){var bin=atob(s),o=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)o[i]=bin.charCodeAt(i);return o}
- function b32decode(s){
-  var bits=0,val=0,out=[];
-  for(var i=0;i<s.length;i++){var idx=B32.indexOf(s[i]);if(idx<0)continue;val=(val<<5)|idx;bits+=5;if(bits>=8){out.push((val>>>(bits-8))&255);bits-=8}}
-  return new Uint8Array(out);
- }
- function check(phone,code){
-  var p=norm(phone);
-  if(!valid(p))return 'phone';
-  var clean=lat(String(code||'')).toUpperCase().replace(/[^0-9A-Z]/g,'');
-  if(clean.length<100)return 'code';
-  var sig=b32decode(clean);
-  if(sig.length!==64)return 'code';
-  var msg=new TextEncoder().encode('PHARMA-LIC|v1|'+p);
-  try{
-   var ok=nacl.sign.detached.verify(msg,sig,b64(PUB));
-   return ok?'ok':'bad';
-  }catch(e){return 'code'}
- }
- var $=function(id){return document.getElementById(id)};
- function msg(el,t,err){el.textContent=t||'';el.className='lic-msg'+(err?' err':'')}
- var ph=$('licPhone'), cd=$('licCode');
- ph.addEventListener('input',function(){var v=dig(ph.value);if(v!==ph.value)ph.value=v});
-
- $('licBtn').addEventListener('click',function(){
-  var r=check(ph.value,cd.value);
-  if(r==='phone'){msg($('licMsg'),'اكتب رقم موبايل صحيح (11 رقم يبدأ بـ 01).',true);return}
-  if(r==='code'){msg($('licMsg'),'الكود مش مظبوط. انسخه كامل من الرسالة.',true);return}
-  if(r==='bad'){msg($('licMsg'),'الكود ده مش للرقم ده.',true);return}
-  try{localStorage.setItem('lic:unlocked',JSON.stringify({phone:norm(ph.value),code:lat(cd.value).toUpperCase().replace(/[^0-9A-Z]/g,''),at:Date.now()}))}catch(e){}
-  msg($('licMsg'),'',false);
-  document.documentElement.className+=' lic-unlocked';
- });
 })();
 </script>
 </body>
