@@ -1375,12 +1375,13 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     this._fails++;
     this._emit({
       phase: net ? 'offline' : (code === 'auth' ? 'auth' : 'error'),
+      code: code,
       error: (e && e.message) || String(e),
       // pending means "this device holds work the file does not have yet"
       pending: this._dirtyLocal === true ? true : this._status.pending
     });
     this._schedule(this.retry[Math.min(this._fails - 1, this.retry.length - 1)]);
-    return { result: net ? 'offline' : 'error', error: e };
+    return { result: net ? 'offline' : 'error', error: e, code: code };
   };
 
   Engine.prototype._sync = async function (depth) {
@@ -1417,6 +1418,23 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     this.setState(st);
   };
 
+  // A write that lands half-way is worse than a write that fails: the app would go on
+  // believing the cloud copy is what it sent. Every write to the data file is read back and
+  // compared; a mismatch is retried once, and then reported instead of being left as a
+  // silent bad state.
+  Engine.prototype._writeVerified = async function (text, opts) {
+    var r = await this.drive.write(this.name, text, opts);
+    if (r.status >= 400) return r;
+    var back = await this.drive.read(this.name);
+    if (back && back.text === text) return r;
+    var meta = await this.drive.meta(this.name);
+    var again = await this.drive.write(this.name, text, { ifMatch: meta && (meta.eTag || meta.cTag) });
+    if (again.status >= 400) return again;
+    var back2 = await this.drive.read(this.name);
+    if (back2 && back2.text === text) return again;
+    throw SyncError('verify', 'the file did not read back as it was written');
+  };
+
   // The union of the two copies, or null when uniting would mean guessing.
   Engine.prototype._unite = function (localText, remoteText, st) {
     var baseText = st && typeof st.base === 'string' ? st.base : null;
@@ -1439,7 +1457,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   };
 
   Engine.prototype._create = async function (text, h, depth) {
-    var r = await this.drive.write(this.name, text, { ifNoneMatch: '*' });
+    var r = await this._writeVerified(text, { ifNoneMatch: '*' });
     if (r.status === 412 || r.status === 409) {
       var meta = await this.drive.meta(this.name);
       if (meta) return await this._reconcile(text, h, this.getState() || {}, meta, (depth || 0) + 1);
@@ -1456,7 +1474,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     // 1) the remote file is the one we last synced
     if (st.etag && et && st.etag === et) {
       if (st.hash === h) return this._done('none');           // nothing changed anywhere
-      var r = await this.drive.write(this.name, text, { ifMatch: st.etag });
+      var r = await this._writeVerified(text, { ifMatch: st.etag });
       if (r.status === 412) return await this._conflict(text, h, depth);   // someone wrote in between
       if (r.status >= 400) throw SyncError('graph', 'push HTTP ' + r.status + (r.error || ''), r);
       this._saved(r, h, text);
@@ -1550,14 +1568,14 @@ body.has-banner .topbar{top:var(--bkH,52px)}
         var appliedU = await this._apply(united);
         if (appliedU === null) throw SyncError('apply', 'could not apply the united copy');
         var hu = await sha256Hex(appliedU);
-        var ru = await this.drive.write(this.name, appliedU, { ifMatch: meta.eTag || meta.cTag });
+        var ru = await this._writeVerified(appliedU, { ifMatch: meta.eTag || meta.cTag });
         if (ru.status === 412 || ru.status === 409) { text = appliedU; h = hu; continue; }   // moved again: unite the newest
         if (ru.status >= 400) throw SyncError('graph', 'united push HTTP ' + ru.status, ru);
         this._saved(ru, hu, appliedU);
         return this._done('pull');
       }
       copy = await this._saveCopy(remote.text);
-      var r = await this.drive.write(this.name, text, { ifMatch: meta.eTag || meta.cTag });
+      var r = await this._writeVerified(text, { ifMatch: meta.eTag || meta.cTag });
       if (r.status === 412 || r.status === 409) continue;              // written again: that version is saved next round
       if (r.status >= 400) throw SyncError('graph', 'conflict push HTTP ' + r.status, r);
       this._saved(r, h, text);
@@ -1952,7 +1970,7 @@ function flushSave(){
  }
  schedBackup()
 }
-if(window.__PHARMACY_TEST__)window.__pharmTest={save:save,flush:flushSave,dirty:function(){return _dirty},tries:function(){return _svTry},src:function(){return _src},corrupt:function(){return _corrupt},mirror:function(){return _mirror},data:function(){return db},setData:function(d){db=cleanDb(d);render();save()},elev:function(){return ELEV},elevLeft:function(){return ELEV_UNTIL-Date.now()},elevTo:function(ms){ELEV_UNTIL=Date.now()+ms}};
+if(window.__PHARMACY_TEST__)window.__pharmTest={save:save,flush:flushSave,dirty:function(){return _dirty},tries:function(){return _svTry},src:function(){return _src},corrupt:function(){return _corrupt},mirror:function(){return _mirror},data:function(){return db},setData:function(d){db=cleanDb(d);render();save()},elev:function(){return ELEV},elevLeft:function(){return ELEV_UNTIL-Date.now()},elevTo:function(ms){ELEV_UNTIL=Date.now()+ms},restore:function(txt){restoreTxt(txt)},bkSaveNow:function(j,k){return bkSaveNow(j,k)}};
 function calcVal(v){var s=dig(v).replace(/[×xX]/g,'*').replace(/÷/g,'/').replace(/\s+/g,''),i=0;if(!s)return NaN;
  function ex(){var r=te();while(s[i]==='+'||s[i]==='-'){var o=s[i++],t=te();r=o==='+'?r+t:r-t}return r}
  function te(){var r=fa();while(s[i]==='*'||s[i]==='/'){var o=s[i++],t=fa();r=o==='*'?r*t:r/t}return r}
@@ -2480,7 +2498,11 @@ document.getElementById('main').onpaste=function(e){
 var bk={mode:'none',dir:null,handle:null,perm:''},bt=null;
 /* backup file names: pharmacy-backup-YYYY-MM-DD-HHMMSS.json (a "-1" suffix only if that second is already taken).
    Old day-only names are still recognised so previously written backups stay listed and get pruned. */
-var BKRE=/^pharmacy-backup-\d{4}-\d{2}-\d{2}(?:-\d{6}(?:-\d+)?)?\.json$/,BK_KEEP=60;
+var BKRE=/^pharmacy-backup-(?:before-restore-|daily-)?\d{4}-\d{2}-\d{2}(?:-\d{6}(?:-\d+)?)?\.json$/,
+ BK_RECENT_RE=/^pharmacy-backup-\d{4}-\d{2}-\d{2}-\d{6}(?:-\d+)?\.json$/,
+ BK_DAILY_RE=/^pharmacy-backup-(?:daily-)?\d{4}-\d{2}-\d{2}\.json$/,
+ BK_RESTORE_RE=/^pharmacy-backup-before-restore-\d{4}-\d{2}-\d{2}-\d{6}(?:-\d+)?\.json$/,
+ KEEP_RECENT=10,KEEP_DAILY=30,KEEP_RESTORE=5;
 function bkStamp(){var d=new Date(),p=function(x){return String(x).padStart(2,'0')};return ymdL(d)+'-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())}
 function bkName(){return 'pharmacy-backup-'+bkStamp()+'.json'}
 function bkParts(n){var m=/^pharmacy-backup-(\d{4}-\d{2}-\d{2})(?:-(\d{2})(\d{2})(\d{2}))?(?:-\d+)?\.json$/.exec(String(n||''));return m?{date:m[1],time:m[2]?m[2]+':'+m[3]+':'+m[4]:''}:null}
@@ -2506,12 +2528,36 @@ function bkShow(){
  st.style.color=(!ts||days>=3)?'var(--red)':'var(--mute)';
  bn.style.display=btn?'block':'none';bn.textContent=btn;
 }
+function bkKey(n){var m=/^pharmacy-backup-(?:before-restore-|daily-)?(\d{4}-\d{2}-\d{2})(?:-(\d{6}))?(?:-(\d+))?\.json$/.exec(String(n||''));return m?(m[1]+'-'+(m[2]||'000000')+'-'+('0000'+(m[3]||0)).slice(-4)):String(n||'')}
 async function bkPrune(){
  try{var names=[];
   for await(var e of bk.handle.values()){if(e.kind==='file'&&BKRE.test(e.name))names.push(e.name)}
-  names.sort();
-  for(var i=0;i<names.length-BK_KEEP;i++)await bk.handle.removeEntry(names[i]);
+  names.sort(function(a,b){var x=bkKey(a),y=bkKey(b);return x<y?-1:x>y?1:0});
+  var keep=function(re,n){var l=names.filter(function(f){return re.test(f)});return l.slice(0,Math.max(0,l.length-n))};
+  var del=keep(BK_RECENT_RE,KEEP_RECENT).concat(keep(BK_DAILY_RE,KEEP_DAILY)).concat(keep(BK_RESTORE_RE,KEEP_RESTORE));
+  var newest=names.length?names[names.length-1]:'';
+  for(var i=0;i<del.length;i++){if(del[i]===newest)continue;await bk.handle.removeEntry(del[i])}
  }catch(e){}
+}
+/* النسخة اليومية: ملف واحد لكل يوم بيتحدث، عشان يوم مزحوم ما يمسحش تاريخ الشهر كله */
+function bkDailyName(){var d=new Date();return 'pharmacy-backup-daily-'+d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)+'.json'}
+function bkWriteDaily(json){
+ if(!(bk.mode==='fsa'&&bk.handle&&bk.perm==='granted'))return Promise.resolve(false);
+ return bk.handle.getFileHandle(bkDailyName(),{create:true}).then(function(f){return f.createWritable()})
+  .then(function(w){return w.write(json).then(function(){return w.close()})}).then(function(){return true}).catch(function(){return false});
+}
+/* نسخة إجبارية قبل أي استرجاع أو استيراد. بترجع true لو فيه نسخة اتحفظت فعلاً. */
+function bkSaveNow(json,kind){
+ if(window.pharmacyBackup&&window.pharmacyBackup.save){
+  return window.pharmacyBackup.save(json,kind).then(function(r){return !!(r&&r.ok)}).catch(function(){return false});
+ }
+ if(bk.mode==='fsa'&&bk.handle&&bk.perm==='granted'){
+  var d=new Date(),st=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)+'-'+('0'+d.getHours()).slice(-2)+('0'+d.getMinutes()).slice(-2)+('0'+d.getSeconds()).slice(-2);
+  var nm=kind==='restore'?('pharmacy-backup-before-restore-'+st+'.json'):('pharmacy-backup-'+st+'.json');
+  return bk.handle.getFileHandle(nm,{create:true}).then(function(f){return f.createWritable()})
+   .then(function(w){return w.write(json).then(function(){return w.close()})}).then(function(){return bkPrune().then(function(){return true})}).catch(function(){return false});
+ }
+ return idbSet('pharmacy-before-'+kind,json).then(function(){return true}).catch(function(){return false});
 }
 function autoBackup(){
  if(!db.accounts.length)return;
@@ -2521,7 +2567,7 @@ function autoBackup(){
  }else if(bk.mode==='fsa'&&bk.handle&&bk.perm==='granted'){
   bkFreeName().then(function(name){return bk.handle.getFileHandle(name,{create:true})}).then(function(f){return f.createWritable()})
   .then(function(w){return w.write(json).then(function(){return w.close()})})
-  .then(function(){bkMark();bkPrune()})
+  .then(function(){return bkWriteDaily(json)}).then(function(){bkMark();bkPrune()})
   .catch(function(){bk.perm='prompt';bkShow()});
  }
 }
@@ -3340,7 +3386,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='7.0.6',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='7.0.7',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -3389,6 +3435,10 @@ function showHelp(){dlg('المساعدة','<div class="hlist"><button class="se
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'7.0.7',items:[
+  'النسخ الاحتياطي بقى مفيد على المدى الطويل: آخر 10 نسخ من شغلك الحالي، ونسخة واحدة كل يوم بتفضل شهر كامل، فاليوم المزحوم مابيمسحش تاريخ الشهر.',
+  'قبل أي استرجاع أو استيراد البرنامج بيحفظ نسخة من البيانات الحالية الأول، فلو الاسترجاع طلع غلط ترجع منه.',
+  'بعد كل رفع للمزامنة البرنامج بيقرا الملف تاني ويتأكد إنه اتكتب صح، ولو مش متأكد بيحاول تاني ويقولك بدل ما يسيبه غلط.']},
  {v:'7.0.6',items:[
   'لو الجهازين عدّلوا في نفس الوقت، البرنامج بقى يجمع الشغلين في نسخة واحدة بدل ما يحفظ واحدة ويستبدل التانية.',
   'التعارض بقى بيظهر بس لو حاجة اتشالت من جهاز واتعدلت من التاني - ساعتها النسختين بيتحفظوا زي الأول.',
@@ -3540,7 +3590,11 @@ empSync();
 
 /* restore from automatic backups */
 function restoreTxt(txt){var o;try{o=JSON.parse(txt)}catch(x){notify('الملف غير صالح');return}
- var fin=function(d){if(!d||!Array.isArray(d.accounts)){notify('الملف غير صالح');return}ask('سيتم استبدال البيانات الحالية بالنسخة دي. متأكد؟',function(){db=cleanDb(d);mig();lg('استرجاع نسخة','','');from=to='';save();brandUpd();render()},'استرجاع','dng')};
+ var fin=function(d){if(!d||!Array.isArray(d.accounts)){notify('الملف غير صالح');return}ask('سيتم استبدال البيانات الحالية بالنسخة دي. متأكد؟',function(){
+  var go=function(){db=cleanDb(d);mig();lg('استرجاع نسخة','','');from=to='';save();brandUpd();render()};
+  /* نسخة إجبارية قبل أي استرجاع: لو الاسترجاع طلع غلط، دي اللي ترجّعك */
+  bkSaveNow(JSON.stringify(db),'restore').then(function(ok){if(ok)go();else notify('ماعرفتش أحفظ نسخة قبل الاسترجاع، فالاسترجاع اتلغى')})
+ },'استرجاع','dng')};
  if(o&&o.enc)dlg('نسخة مشفرة','<label>كلمة السر</label><input id="dp" type="password">',[['إلغاء'],['فتح','',function(){dec(o,document.getElementById('dp').value).then(function(t){fin(JSON.parse(t))}).catch(function(){notify('كلمة السر غلط')})}]]);else fin(o)}
 var bkL=document.getElementById('bkList');
 if(window.pharmacyBackup&&window.pharmacyBackup.list){bkL.style.display='';bkL.onclick=function(){sp.style.display='none';window.pharmacyBackup.list().then(function(L){
@@ -3556,8 +3610,10 @@ function impParse(txt){var out=[],bad=0,dup=0,seen={};db.accounts.forEach(functi
 document.getElementById('impSup').onclick=function(){if(ROLE==='emp')return;sp.style.display='none';
  dlg('استيراد موردين من Excel','<p style="margin:0 0 8px;color:var(--mute);line-height:1.8">في Excel خلّي اسم المورد في عمود، والرصيد السابق في العمود اللي جنبه. ظلّل الخانات وانسخها (Ctrl+C)، والصقها هنا (Ctrl+V). أو اختار ملف CSV.</p><textarea id="isTxt" rows="8" placeholder="شركة المتحدة&#9;5000&#10;ابن سينا&#9;0"></textarea><div class="row" style="margin-top:8px"><select id="isKind"><option value="sup">موردين</option><option value="oth">حسابات أخرى</option></select><button class="sec" id="isFileB">اختيار ملف CSV</button></div><input type="file" id="isFile" accept=".csv,.txt" style="display:none"><div id="isPrev" style="font-size:13px;margin-top:8px;color:var(--mute);line-height:1.8"></div>',
  [['إلغاء'],['استيراد','',function(){var r=impParse(document.getElementById('isTxt').value),k=document.getElementById('isKind').value;if(!r.l.length){document.getElementById('isPrev').textContent='مفيش أسماء جديدة تتضاف';return false}
-   r.l.forEach(function(x){var a={id:uid(),name:x.n,tx:[]};if(k==='oth')a.kind='oth';if(x.v)a.tx.push({id:uid(),ts:Date.now(),type:'open',no:'',date:today(),amount:x.v,note:''});db.accounts.push(a)});
-   lg('استيراد موردين','',r.l.length+' حساب');htab=k==='oth'?'ot':'co';db.sel=null;save();render();toast('اتضاف '+r.l.length+' حساب')}]],true);
+   var doImp=function(){r.l.forEach(function(x){var a={id:uid(),name:x.n,tx:[]};if(k==='oth')a.kind='oth';if(x.v)a.tx.push({id:uid(),ts:Date.now(),type:'open',no:'',date:today(),amount:x.v,note:''});db.accounts.push(a)});
+    lg('استيراد موردين','',r.l.length+' حساب');htab=k==='oth'?'ot':'co';db.sel=null;save();render();toast('اتضاف '+r.l.length+' حساب')};
+   /* نسخة إجبارية قبل أي استيراد، زي الاسترجاع */
+   bkSaveNow(JSON.stringify(db),'restore').then(function(ok){if(ok)doImp();else notify('ماعرفتش أحفظ نسخة قبل الاستيراد، فالاستيراد اتلغى')})}]],true);
  var ta=document.getElementById('isTxt'),pv=document.getElementById('isPrev'),up=function(){var r=impParse(ta.value);pv.innerHTML=r.l.length||r.dup||r.bad?'هيتضاف: <b class="num">'+r.l.length+'</b> حساب'+(r.dup?' · موجود قبل كده (هيتساب): <span class="num">'+r.dup+'</span>':'')+(r.bad?' · سطور مش مفهومة: <span class="num">'+r.bad+'</span>':'')+(r.l.length?'<br>'+r.l.slice(0,5).map(function(x){return esc(x.n)+' ('+fmt(x.v)+')'}).join('، ')+(r.l.length>5?'، ...':''):''):''};
  ta.oninput=up;document.getElementById('isFileB').onclick=function(){document.getElementById('isFile').click()};
  document.getElementById('isFile').onchange=function(e){var f=e.target.files[0];if(!f)return;var rd=new FileReader();rd.onload=function(){ta.value=String(rd.result).replace(/^\ufeff/,'');up()};rd.readAsText(f,'utf-8')}};
@@ -3745,6 +3801,7 @@ function syncNow(){
   if(r&&(r.result==='push'||r.result==='pull'||r.result==='none'))toast(r.result==='none'?'البيانات متزامنة بالفعل':'تم التزامن');
   else if(r&&r.result==='conflict'){var cc=syncStatus&&syncStatus.conflict;if(!cc||cc.unique===true)toast('حصل تعارض واتحفظت النسختين');}
   else if(r&&r.result==='offline')toast('مفيش اتصال بالنت — هيتم الرفع أول ما يرجع');
+  else if(r&&r.result==='error')toast(syncStatus&&syncStatus.code==='verify'?'الملف اترفع بس مش اتأكد إنه اتكتب صح — جرّب «مزامنة الآن» تاني':'المزامنة ماخلصتش: '+((r.error&&r.error.message)||''));
   syRender();
  }).catch(function(e){notify('تعذر التزامن: '+((e&&e.message)||e))});
 }
@@ -3783,7 +3840,10 @@ function syRender(){
   if(syncStatus&&syncStatus.lastAt)h+=' <small>('+syTime(syncStatus.lastAt)+')</small>';
   if(syncStatus&&syncStatus.pending)h+='<br><small>فيه تغييرات لسه بتترفع</small>';
   /* لو المحاولة فشلت، من غير السطر ده الشاشة بتقول "فشلت" وخلاص ومحدش يعرف السبب. */
-  if(syncStatus&&syncStatus.phase==='error'&&syncStatus.error)h+='<div style="margin-top:6px;font-size:11.5px;line-height:1.6;direction:ltr;text-align:left;color:var(--mute);word-break:break-word">'+esc(String(syncStatus.error).slice(0,180))+'</div>';
+  if(syncStatus&&syncStatus.phase==='error'&&syncStatus.error){
+   if(syncStatus.code==='verify')h+='<div style="margin-top:6px;font-size:12px;line-height:1.7;color:var(--red)">الملف اترفع بس مش اتأكد إنه اتكتب صح على '+syncLabel+'. جرّب «مزامنة الآن» تاني، ولو اتكرر ابعتلي.</div>';
+   else h+='<div style="margin-top:6px;font-size:11.5px;line-height:1.6;direction:ltr;text-align:left;color:var(--mute);word-break:break-word">'+esc(String(syncStatus.error).slice(0,180))+'</div>';
+  }
   h+='</div>';
   if(syncStatus&&syncStatus.conflict&&syncStatus.conflict.name&&syncStatus.conflict.unique===true){
    h+='<div style="margin-top:8px;line-height:1.8;font-size:12px;border-top:1px solid var(--line);padding-top:8px">آخر تعارض: نسخة الجهاز التاني اتحفظت في ملف <span class="fn">'+esc(syncStatus.conflict.name)+'</span>، والنسخة اللي شغالة هي نسخة الجهاز ده.</div>';
