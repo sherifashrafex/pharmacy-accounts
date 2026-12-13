@@ -81,6 +81,7 @@ html:not(.lic-unlocked) body{overflow:hidden!important}
    try{localStorage.setItem('lic:unlocked',JSON.stringify({phone:norm(ph.value),code:cleanCode(cd.value),at:Date.now()}))}catch(e){}
    msg($('licMsg'),'',false);
    document.documentElement.className+=' lic-unlocked';
+   try{if(/[?&]reset/.test(location.search)){history.replaceState(null,'',location.pathname)}}catch(e){}
   });
  });
 })();
