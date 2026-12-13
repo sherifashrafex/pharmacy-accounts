@@ -754,8 +754,8 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
  <link rel="apple-touch-icon" href="apple-touch-icon.png">
- <meta name="version" content="4.0.0">
- <script>window.PHARMACY_BUILD_VERSION='4.0.0';</script>
+ <meta name="version" content="4.0.1">
+ <script>window.PHARMACY_BUILD_VERSION='4.0.1';</script>
 </head>
 <body class="locked">
 <div id="lock" style="display:none"></div>
@@ -834,7 +834,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <main id="main"></main>
 </div>
 <script>
-/* إعدادات مزامنة OneDrive — ملف واحد بيقراه البرنامج على الكمبيوتر (main.js) وعلى الموبايل (index.html).
+/* إعدادات مزامنة Google Drive — ملف واحد بيقراه البرنامج على الكمبيوتر (main.js) وعلى الموبايل (index.html).
    عشان معرّف التطبيق وعناوين الرجوع ما يختلفوش بين النسختين.
    مفيش أي سر هنا: التطبيق public client وبيستخدم PKCE، ومفيش client secret في البرنامج. */
 /* =====================================================================================
@@ -883,6 +883,26 @@ body.has-banner .topbar{top:var(--bkH,52px)}
    Shared by both builds:
      * Electron (index.html in a BrowserWindow) -> Graph calls go through preload/main
      * browser / PWA (GitHub Pages)             -> Graph calls go straight to fetch()
+
+   Nothing here touches the DOM or Electron: the document, the token source and the
+   transport are injected, so the same file runs under Node for the tests.
+
+   Rules the engine keeps:
+     * one file in the app folder: /me/drive/special/approot:/pharmacy-data.json
+     * every write carries If-Match with the eTag we last saw, so a write that would
+       land on top of someone else's write is refused by the service (412)
+     * on a conflict BOTH copies survive: the remote copy is saved as a dated
+       conflict file next to the data, then this device's copy is written as the
+       live file. The UI is told which copy was kept.
+     * offline: the app keeps working from its local copy; the push is retried with
+       backoff and as soon as the browser reports it is online again.
+   ===================================================================================== */
+/* =====================================================================================
+   حسابات الصيدلية — Google Drive sync engine (v6)
+
+   Shared by both builds:
+     * Electron (index.html in a BrowserWindow) -> Drive calls go through preload/main
+     * browser / PWA (GitHub Pages)             -> Drive calls go straight to fetch()
 
    Nothing here touches the DOM or Electron: the document, the token source and the
    transport are injected, so the same file runs under Node for the tests.
@@ -1976,7 +1996,7 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
       if (mine !== null && theirs !== null && jsonSubset(mine, theirs)) {
         if (!await this._unchanged(text) || !this.canApply()) return this._postpone();
         var taken = await this._apply(remote0.text,text);
-        if (taken === null) throw SyncError('apply', 'could not apply the OneDrive copy');
+        if (taken === null) throw SyncError('apply', 'could not apply the Drive copy');
         await this._pulled(et, taken);
         return this._done('pull');
       }
@@ -1985,7 +2005,7 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
         var copy = this.drive.recoveryCopy?(await this.drive.recoveryCopy(this.name,text,this.deviceId)).name:await this._saveCopy(text);                              // our own copy is kept, never dropped
         if (!await this._unchanged(text) || !this.canApply()) return this._postpone();
         var applied = await this._apply(remote0.text,text);
-        if (applied === null) throw SyncError('apply', 'could not apply the OneDrive copy');
+        if (applied === null) throw SyncError('apply', 'could not apply the Drive copy');
         await this._pulled(et, applied);
         return this._done('pull', { conflict: { name: copy, at: this.now(), kept: 'remote', unique:true } });
       }
@@ -2485,6 +2505,19 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
 });
 
 </script>
+<script>/* إعدادات مزامنة Google Drive — نفس القيم اللي في sync-config.js على الكمبيوتر.
+   مفيش أي سر هنا: التطبيق public client وبيستخدم PKCE. من غير السطور دي الصفحة ما تعرفش
+   إن المزامنة على Google Drive أصلاً، وبتقول «مش متاحة» — وده اللي كان بيحصل على الموبايل. */
+window.PHARMACY_SYNC_CONFIG={
+ provider:'google',
+ clientId:'126625065062-ealcaglovcj7p2rrs7r4fc2qn7a2sei6.apps.googleusercontent.com',
+ clientIdDesktop:'126625065062-4ahk6u06541la29cqr1umvuohenm2nvk.apps.googleusercontent.com',
+ scopes:'openid email https://www.googleapis.com/auth/drive.file',
+ webRedirect:'https://sherifashrafex.github.io/pharmacy-accounts/',
+ loopbackPorts:[47821,47822],
+ dataFile:'pharmacy-data.json',
+ folderName:'حسابات الصيدلية'
+};</script>
 <script>
 /* صفحة سياسة الخصوصية: نفس الملف، بدون أي حاجة زيادة. تفتح بالرابط ?privacy=1
    ومحتاجاها لمزامنة Google (Google بتطلب رابط سياسة خصوصية عام). */
@@ -3166,7 +3199,13 @@ function bkShow(){
   if(!bk.handle){txt='النسخ التلقائي غير مفعل.';btn='تفعيل النسخ التلقائي (اختيار فولدر)'}
   else if(bk.perm!=='granted'){txt='النسخ التلقائي محتاج إذن عشان يكمل.';btn='السماح بالنسخ التلقائي'}
   else{txt='نسخ تلقائي مفعل في فولدر: '+bk.handle.name;btn='تغيير فولدر النسخ'}
- }else txt='النسخة الاحتياطية على الموبايل بتبقى على Google Drive مع المزامنة، مش في فولدر على الجهاز. النسخة على فولدر متاحة في نسخة الكمبيوتر.';
+ }else{
+  /* على الموبايل مفيش فولدر على الجهاز: النسخة هي ملف Google Drive اللي المزامنة بتحدّثه مع كل حفظ. */
+  var sl=(syncStatus&&syncStatus.lastAt)||0,sd=sl?Math.floor((Date.now()-sl)/86400000):null;
+  st.textContent='النسخة على Google Drive بتتحدّث مع كل حفظ.'+(sl?(' | آخر تحديث: '+(sd===0?'النهارده':'من '+sd+' يوم')):(syncAccount?' | لسه مفيش تحديث.':' | المزامنة مش متصلة.'));
+  st.style.color=sl?'var(--mute)':'var(--red)';
+  bn.style.display='none';return;
+ }
  txt+=ts?' | آخر نسخة: '+(days===0?'النهارده':'من '+days+' يوم'):' | لسه مفيش نسخة.';
  st.textContent=txt;
  st.style.color=(!ts||days>=3)?'var(--red)':'var(--mute)';
@@ -4011,7 +4050,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='4.0.0',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='4.0.1',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -4117,6 +4156,12 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'4.0.1',items:[
+  'المزامنة على الموبايل بقت متفعّلة فعلاً: الصفحة بقى فيها إعدادات Google Drive اللي كانت ناقصة، ومفيش «المزامنة مش متاحة» تاني.',
+  'لوحة المزامنة كلها عن Google Drive: العنوان والملاحظة وحالة الاتصال.',
+  'سطر النسخة الاحتياطية على الموبايل بقى يقول الحقيقة: النسخة هي ملف Google Drive وبتتحدّث مع كل حفظ، وبيعرض آخر تحديث بدل «لسه مفيش نسخة».',
+  'البحث الدوري في الخلفية بيقف تمامًا، وأول ما ترجع الصفحة بتبص مرة واحدة على طول.',
+  'لو الإعدادات ناقصة في أي نسخة، الرسالة بتقول كده بصراحة بدل ما تدّعي إن المزامنة مش موجودة في البرنامج.']},
  {v:'4.0.0',items:[
   'المزامنة بتقف تمامًا لما البرنامج في الخلفية (مفيش أي طلب على Drive) وبتبص أول ما ترجع، والبحث الدوري بقى طلب واحد بدل طلبين.',
   'إقفال السنة بقى صف واحد لكل سنة مهما اتقفل على كذا جهاز؛ ولو المبلغين مختلفين البرنامج بيوقف ويوريك المبلغين وتختار واحد بضغطة.',
@@ -4330,14 +4375,14 @@ function showLoadBanner(){
  var x=document.getElementById('loadBannerX');
  if(x)x.onclick=function(){if(b.parentNode)b.parentNode.removeChild(b);document.body.classList.remove('has-banner');document.body.style.removeProperty('--bkH')};
 }
-/* ===== مزامنة OneDrive (v6) =====
+/* ===== مزامنة Google Drive (v6) =====
    المحرك نفسه في sync.js (نفس الملف بيشتغل على الكمبيوتر وعلى الموبايل).
    على الكمبيوتر: تسجيل الدخول وملفات التوكن وطلبات Graph كلها في main.js، والصفحة مابتشوفش أي توكن.
    على الويب: PKCE من الصفحة نفسها والتوكن في المتصفح.
    المزامنة اختيارية: لو مفيش اتصال أو الزرار مقفول، البرنامج بيشتغل زي ما هو بالظبط. */
 var SYNC_ON_KEY='pharmacy-sync-on',SYNC_STATE_KEY='pharmacy-sync-state',SYNC_DEV_KEY='pharmacy-sync-dev';
 var syncCfg=(window.PHARMACY_SYNC_CONFIG||{}),syncBridge=window.pharmacySync||null;
-var syncGoogle=(syncCfg.provider==='google'),syncLabel=syncGoogle?'Google Drive':'OneDrive';
+var syncGoogle=(syncCfg.provider==='google'),syncLabel='Google Drive';
 var syncEngine=null,syncAuth=null,syncStatus={phase:'off'},syncAccount=null,syncAnnounced='';
 
 function syncTouch(){if(syncEngine)try{syncEngine.touch()}catch(e){}}
@@ -4523,7 +4568,7 @@ function syncStart(){
 }
 function syncStop(){if(syncEngine)syncEngine.setEnabled(false);syRender()}
 function syncConnect(){
- if(!syncIsConfigured()){notify('المزامنة مش متاحة في النسخة دي');return}
+ if(!syncIsConfigured()){notify('إعدادات مزامنة Google Drive مش موجودة في النسخة دي');return}
  if(syncBridge&&syncBridge.connect){
   var b=document.getElementById('syConnect');
   if(b){b.disabled=true;b.textContent='جاري فتح صفحة الدخول…'}
@@ -4640,7 +4685,7 @@ function syRender(){
  var box=document.getElementById('syStat');if(!box)return;
  var cfgd=syncIsConfigured(),conn=!!syncAccount,h='';
  if(!cfgd){
-  h='<div style="color:var(--mute);line-height:1.8">المزامنة مش متاحة في النسخة دي.</div>';
+  h='<div style="color:var(--mute);line-height:1.8">إعدادات مزامنة Google Drive مش موجودة في النسخة دي — حدّث الصفحة أو استخدم نسخة الكمبيوتر.</div>';
  }else if(!conn){
   h='<div style="line-height:1.85">المزامنة مقفولة. لما توصل حساب '+(syncGoogle?'Google':'Microsoft')+'، بياناتك بتتحفظ في ملف واحد جوه '+syncLabel+'، وأي حركة تتسجل على جهاز بتظهر على التاني.</div>';
  }else{
@@ -4700,9 +4745,9 @@ function syRender(){
 }
 function syncBoot(){
  var ttl=document.getElementById('syTitle'),c=document.getElementById('syConnect'),nt=document.getElementById('syNote');
- if(ttl)ttl.textContent='مزامنة '+(syncGoogle?'Google Drive':'OneDrive');
+ if(ttl)ttl.textContent='مزامنة Google Drive';
  if(c){c.onclick=syncConnect;c.textContent='الاتصال بحساب '+(syncGoogle?'Google':'Microsoft')}
- if(nt)nt.textContent=syncGoogle?'الملف بيتحفظ جوه Google Drive في مجلد «حسابات الصيدلية». البرنامج بيشوف بس الملفات اللي عملها بنفسه.':'الملف بيتحفظ في مجلد البرنامج جوه OneDrive (Apps/PharmacyAccounts). البرنامج مابيشوفش باقي ملفاتك.';
+ if(nt)nt.textContent='الملف بيتحفظ جوه Google Drive في مجلد «حسابات الصيدلية». البرنامج بيشوف بس الملفات اللي عملها بنفسه.';
  var s=document.getElementById('syOn');if(s)s.onchange=function(){
   if(s.checked){syncSetOn(true);syncStart().then(function(ok){if(!ok)syRender()})}
   else{syncSetOn(false);if(syncEngine)syncEngine.setEnabled(false);syRender()}
