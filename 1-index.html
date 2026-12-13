@@ -3907,7 +3907,10 @@ function syRender(){
     h+='<div style="margin-top:8px;line-height:1.9;font-size:12.5px;border-top:1px solid var(--line);padding-top:8px">'
       +'<b>محتاج قرارك:</b> '+(here?'حاجة اتحذفت من الجهاز ده واتعدلت في الجهاز التاني':'حاجة اتحذفت من الجهاز التاني واتعدلت هنا')+' — '+syncRowLabel(m)
       +(cf.missing.length>1?' <small style="color:var(--mute)">(وفي '+(cf.missing.length-1)+' غيرها)</small>':'')
-      +'<div style="margin-top:7px"><button class="sec" data-cbr="1">'+(here?'رجّعها':'سيبها زي ما هي')+'</button> <button class="sec" data-cbd="1">'+(here?'سيبها متمسوحة':'امسحها')+'</button> <button class="sec" data-cbh="1" style="font-size:11.5px;padding:2px 9px;margin-inline-start:4px">إخفاء</button></div>'
+      +'<div style="margin-top:7px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">'
+      +'<button class="sec" data-cbr="1" style="width:auto;display:inline-block;padding:4px 12px;font-size:12px">'+(here?'رجّعها':'سيبها زي ما هي')+'</button>'
+      +'<button class="sec" data-cbd="1" style="width:auto;display:inline-block;padding:4px 12px;font-size:12px">'+(here?'سيبها متمسوحة':'امسحها')+'</button>'
+      +'<button class="sec" data-cbh="1" style="width:auto;display:inline-block;font-size:11.5px;padding:2px 9px">إخفاء</button></div>'
       +'<div style="margin-top:6px;font-size:11px;color:var(--mute)">النسخة التانية محفوظة في ملف '+esc(cf.name)+'</div></div>';
    }else{
     h+='<div style="margin-top:8px;line-height:1.8;font-size:12px;border-top:1px solid var(--line);padding-top:8px">آخر تعارض: النسخة التانية محفوظة في ملف <span class="fn">'+esc(cf.name)+'</span>. <button class="sec" data-cbh="1" style="font-size:11.5px;padding:2px 9px;margin-inline-start:6px">إخفاء</button></div>';
