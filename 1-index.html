@@ -1021,6 +1021,31 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     return list;
   }
 
+  // Rows the shared copy had that one side no longer has, with the version from the side that
+  // still holds it. A deletion against an edit is the only conflict a person has to settle,
+  // so the engine hands the app exactly what it needs to ask: which row, and which side kept it.
+  function collectMissing(baseNode, aNode, bNode, path, out) {
+    if (!isPlain(baseNode) || !isPlain(aNode) || !isPlain(bNode)) return out;
+    var keys = Object.keys(baseNode);
+    for (var n = 0; n < keys.length; n++) {
+      var k = keys[n], bv = baseNode[k], av = aNode[k], cv = bNode[k];
+      if (!Array.isArray(bv) || !Array.isArray(av) || !Array.isArray(cv) || !bv.length) continue;
+      var allId = true;
+      for (var i = 0; i < bv.length; i++) if (!hasId(bv[i])) allId = false;
+      if (!allId) continue;
+      var inA = {}, inC = {};
+      for (i = 0; i < av.length; i++) if (hasId(av[i])) inA[String(av[i].id)] = av[i];
+      for (i = 0; i < cv.length; i++) if (hasId(cv[i])) inC[String(cv[i].id)] = cv[i];
+      for (i = 0; i < bv.length; i++) {
+        var id = String(bv[i].id), ea = inA[id], ec = inC[id];
+        var segs = path.concat([{ k: k, id: id }]);
+        if (!ea || !ec) { out.push({ segs: segs, gone: !ea ? 'there' : 'here', row: ea || ec || null }); continue; }
+        collectMissing(bv[i], ea, ec, segs, out);       // a row inside a row: a transaction inside an account
+      }
+    }
+    return out;
+  }
+
   function apiMessage(res) {
     var j = parseJson(res && res.text);
     var e = j && j.error;
@@ -1448,6 +1473,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
 
   Engine.prototype._done = function (result, extra) {
     var patch = { lastResult: result, pending: false, error: null };
+    if (result !== 'conflict') patch.conflict = null;      // nothing is left for the user to settle
     if (result === 'none') patch.phase = this._status.phase === 'syncing' ? 'ok' : this._status.phase;
     else patch.phase = result === 'conflict' ? 'conflict' : 'ok';
     if (result !== 'none') patch.lastAt = this.now();
@@ -1555,6 +1581,8 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   // device's copy the live file. Nothing is thrown away.
   Engine.prototype._conflict = async function (text, h, depth) {
     var copy = null;
+    // the copy both sides last agreed on, read before this write replaces it
+    var baseDoc = parseJson((this.getState() || {}).base || 'null');
     for (var attempt = 0; attempt < 3; attempt++) {
       var meta = await this.drive.meta(this.name);
       if (!meta) return await this._sync((depth || 0) + 1);            // deleted under us
@@ -1581,12 +1609,15 @@ body.has-banner .topbar{top:var(--bkH,52px)}
       this._saved(r, h, text);
       // The copy is kept either way; `unique` says whether it still holds something the live
       // file does not, which is the only case the user has to act on.
-      var unique = true;
+      var unique = true, missing = [];
       try {
         var savedDoc = parseJson(remote.text), liveDoc = parseJson(text);
         if (savedDoc !== null && liveDoc !== null) unique = !jsonSubset(savedDoc, liveDoc);
+        if (isPlain(baseDoc) && isPlain(savedDoc) && isPlain(liveDoc)) {
+          collectMissing(baseDoc, savedDoc, liveDoc, [], missing);
+        }
       } catch (e) { /* unreadable: keep the notice */ }
-      return this._done('conflict', { conflict: { name: copy, at: this.now(), kept: 'local', unique: unique } });
+      return this._done('conflict', { conflict: { name: copy, at: this.now(), kept: 'local', unique: unique, missing: missing.slice(0, 5) } });
     }
     throw SyncError('conflict', 'the file kept changing; the other copy is saved, this one will retry');
   };
@@ -1908,6 +1939,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     stamp: stamp,
     conflictName: conflictName,
     unite: uniteValue,                      // exported so a test can drive the merge rules directly
+    collectMissing: collectMissing,
     NO_MERGE: NO_MERGE,
     isEmptyDoc: isEmptyDoc,
     SyncError: SyncError
@@ -1970,7 +2002,7 @@ function flushSave(){
  }
  schedBackup()
 }
-if(window.__PHARMACY_TEST__)window.__pharmTest={save:save,flush:flushSave,dirty:function(){return _dirty},tries:function(){return _svTry},src:function(){return _src},corrupt:function(){return _corrupt},mirror:function(){return _mirror},data:function(){return db},setData:function(d){db=cleanDb(d);render();save()},elev:function(){return ELEV},elevLeft:function(){return ELEV_UNTIL-Date.now()},elevTo:function(ms){ELEV_UNTIL=Date.now()+ms},restore:function(txt){restoreTxt(txt)},bkSaveNow:function(j,k){return bkSaveNow(j,k)}};
+if(window.__PHARMACY_TEST__)window.__pharmTest={save:save,flush:flushSave,dirty:function(){return _dirty},tries:function(){return _svTry},src:function(){return _src},corrupt:function(){return _corrupt},mirror:function(){return _mirror},data:function(){return db},setData:function(d){db=cleanDb(d);render();save()},elev:function(){return ELEV},elevLeft:function(){return ELEV_UNTIL-Date.now()},elevTo:function(ms){ELEV_UNTIL=Date.now()+ms},restore:function(txt){restoreTxt(txt)},bkSaveNow:function(j,k){return bkSaveNow(j,k)},syncConnected:function(){syncAccount={email:'t@example.com',name:'t'};syRender()},syncConflict:function(name,unique,missing){syncStatus={phase:name?'conflict':'ok',lastResult:name?'conflict':'none',conflict:name?{name:String(name),unique:unique!==false,missing:missing||[]}:null};syRender()},conflictShown:function(){return syncConflictShown()},conflictHidden:function(){return syncHiddenConflict()}};
 function calcVal(v){var s=dig(v).replace(/[×xX]/g,'*').replace(/÷/g,'/').replace(/\s+/g,''),i=0;if(!s)return NaN;
  function ex(){var r=te();while(s[i]==='+'||s[i]==='-'){var o=s[i++],t=te();r=o==='+'?r+t:r-t}return r}
  function te(){var r=fa();while(s[i]==='*'||s[i]==='/'){var o=s[i++],t=fa();r=o==='*'?r*t:r/t}return r}
@@ -3386,7 +3418,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='7.0.7',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='7.0.8',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -3435,6 +3467,10 @@ function showHelp(){dlg('المساعدة','<div class="hlist"><button class="se
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'7.0.8',items:[
+  'لو الجهازين عدّلوا في نفس الوقت، البرنامج بيجمع الشغلين لوحده ومابيسألكش ومابيقولكش حاجة.',
+  'بيظهرلك سؤال في حالة واحدة بس: حاجة اتحذفت من جهاز واتعدلت في التاني. ساعتها بيقولك الحاجة إيه، وبتختار ترجّعها ولا تسيبها متمسوحة.',
+  'وفي زرار «إخفاء» لو مش عايز السطر يفضل ظاهر.']},
  {v:'7.0.7',items:[
   'النسخ الاحتياطي بقى مفيد على المدى الطويل: آخر 10 نسخ من شغلك الحالي، ونسخة واحدة كل يوم بتفضل شهر كامل، فاليوم المزحوم مابيمسحش تاريخ الشهر.',
   'قبل أي استرجاع أو استيراد البرنامج بيحفظ نسخة من البيانات الحالية الأول، فلو الاسترجاع طلع غلط ترجع منه.',
@@ -3742,6 +3778,25 @@ function syncBuild(){
  });
  return syncEngine}
 function syncLastConflict(){try{return JSON.parse(localStorage.getItem('pharmacy-sync-conflict')||'null')}catch(e){return null}}
+/* سطر آخر تعارض بيتخفي بزرار، ومخزون باسم ملف التعارض نفسه: تعارض جديد بيظهر من تاني */
+var SYNC_HIDE_KEY='pharmacy-conflict-hidden';
+function syncHiddenConflict(){try{return localStorage.getItem(SYNC_HIDE_KEY)||''}catch(e){return ''}}
+function syncHideConflict(n){try{localStorage.setItem(SYNC_HIDE_KEY,String(n||''))}catch(e){}}
+function syncConflictShown(){var c=syncStatus&&syncStatus.conflict;return !!(c&&c.name&&c.unique===true&&syncHiddenConflict()!==c.name)}
+/* الحاجة الوحيدة اللي محتاجة قرار: صف اتحذف من جهاز واتعدل في التاني */
+function syncRowFind(segs){var cur=db;for(var i=0;i<(segs||[]).length;i++){var arr=cur&&cur[segs[i].k];if(!Array.isArray(arr))return null;var hit=null;for(var j=0;j<arr.length;j++)if(String(arr[j].id)===String(segs[i].id))hit=arr[j];if(!hit)return null;cur=hit}return cur}
+function syncRowParent(segs){if(!segs||!segs.length)return null;var up=segs.slice(0,-1),last=segs[segs.length-1],cur=db;for(var i=0;i<up.length;i++){var arr=cur&&cur[up[i].k];if(!Array.isArray(arr))return null;var hit=null;for(var j=0;j<arr.length;j++)if(String(arr[j].id)===String(up[i].id))hit=arr[j];if(!hit)return null;cur=hit}return Array.isArray(cur&&cur[last.k])?{arr:cur[last.k],k:last.k}:null}
+function syncRowLabel(m){var r=m.row||{},segs=m.segs||[],last=segs[segs.length-1]||{};try{
+ if(last.k==='tx'){var acc=syncRowFind(segs.slice(0,-1));return (acc&&acc.name?esc(acc.name)+' — ':'')+esc(fmtTx(r))}
+ if(last.k==='emps')return 'الموظف '+esc(r.name||r.user||'');
+ if(last.k==='accounts')return 'الحساب '+esc(r.name||'');
+}catch(e){}return esc(r.note||r.name||last.id||'')}
+/* القرار بيتنفذ على البيانات نفسها، وبعدها سطر التعارض بيتخفي */
+function syncSettle(m,keep){var c=syncStatus&&syncStatus.conflict,segs=m&&m.segs;if(!segs)return;
+ var has=!!syncRowFind(segs),p=syncRowParent(segs);
+ if(keep&&!has&&p&&m.row){p.arr.push(m.row);if(p.k==='tx')p.arr.sort(function(x,y){return (x.ts||0)-(y.ts||0)})}
+ if(!keep&&has&&p){for(var i=p.arr.length-1;i>=0;i--)if(String(p.arr[i].id)===String(segs[segs.length-1].id))p.arr.splice(i,1)}
+ if(c&&c.name)syncHideConflict(c.name);save();render();syRender()}
 function syncRememberConflict(c){try{localStorage.setItem('pharmacy-sync-conflict',JSON.stringify(c))}catch(e){}}
 function syncAccountNow(){
  if(syncBridge&&syncBridge.status)return syncBridge.status().then(function(r){return (r&&r.connected&&r.account)||null}).catch(function(){return null});
@@ -3822,7 +3877,7 @@ function syncPhaseText(){
  var p=(syncStatus&&syncStatus.phase)||'off';
  if(p==='syncing')return 'بيتم التزامن…';
  if(p==='ok')return 'البيانات متزامنة';
- if(p==='conflict')return (syncStatus&&syncStatus.conflict&&syncStatus.conflict.unique===true)?'آخر مزامنة فيها تعارض — النسختين محفوظتين':'البيانات متزامنة';
+ if(p==='conflict')return syncConflictShown()?'فيه حاجة محتاجة قرارك تحت':'البيانات متزامنة';
  if(p==='offline')return 'مفيش اتصال — هيتم الرفع أول ما النت يرجع';
  if(p==='auth')return 'محتاج تسجيل دخول تاني';
  if(p==='error')return 'آخر محاولة فشلت — البرنامج بيحاول تاني لوحده';
@@ -3845,11 +3900,27 @@ function syRender(){
    else h+='<div style="margin-top:6px;font-size:11.5px;line-height:1.6;direction:ltr;text-align:left;color:var(--mute);word-break:break-word">'+esc(String(syncStatus.error).slice(0,180))+'</div>';
   }
   h+='</div>';
-  if(syncStatus&&syncStatus.conflict&&syncStatus.conflict.name&&syncStatus.conflict.unique===true){
-   h+='<div style="margin-top:8px;line-height:1.8;font-size:12px;border-top:1px solid var(--line);padding-top:8px">آخر تعارض: نسخة الجهاز التاني اتحفظت في ملف <span class="fn">'+esc(syncStatus.conflict.name)+'</span>، والنسخة اللي شغالة هي نسخة الجهاز ده.</div>';
+  if(syncConflictShown()){
+   var cf=syncStatus.conflict,m=(cf.missing&&cf.missing.length)?cf.missing[0]:null;
+   if(m){
+    var here=(m.gone==='here');
+    h+='<div style="margin-top:8px;line-height:1.9;font-size:12.5px;border-top:1px solid var(--line);padding-top:8px">'
+      +'<b>محتاج قرارك:</b> '+(here?'حاجة اتحذفت من الجهاز ده واتعدلت في الجهاز التاني':'حاجة اتحذفت من الجهاز التاني واتعدلت هنا')+' — '+syncRowLabel(m)
+      +(cf.missing.length>1?' <small style="color:var(--mute)">(وفي '+(cf.missing.length-1)+' غيرها)</small>':'')
+      +'<div style="margin-top:7px"><button class="sec" data-cbr="1">'+(here?'رجّعها':'سيبها زي ما هي')+'</button> <button class="sec" data-cbd="1">'+(here?'سيبها متمسوحة':'امسحها')+'</button> <button class="sec" data-cbh="1" style="font-size:11.5px;padding:2px 9px;margin-inline-start:4px">إخفاء</button></div>'
+      +'<div style="margin-top:6px;font-size:11px;color:var(--mute)">النسخة التانية محفوظة في ملف '+esc(cf.name)+'</div></div>';
+   }else{
+    h+='<div style="margin-top:8px;line-height:1.8;font-size:12px;border-top:1px solid var(--line);padding-top:8px">آخر تعارض: النسخة التانية محفوظة في ملف <span class="fn">'+esc(cf.name)+'</span>. <button class="sec" data-cbh="1" style="font-size:11.5px;padding:2px 9px;margin-inline-start:6px">إخفاء</button></div>';
+   }
   }
  }
  box.innerHTML=h;
+ var cbtn=box.querySelector('[data-cbh]');
+ if(cbtn)cbtn.onclick=function(){var c=syncStatus&&syncStatus.conflict;if(c&&c.name)syncHideConflict(c.name);syRender()};
+ var cbr=box.querySelector('[data-cbr]');
+ if(cbr)cbr.onclick=function(){var c=syncStatus&&syncStatus.conflict;if(c&&c.missing&&c.missing[0])syncSettle(c.missing[0],true)};
+ var cbd=box.querySelector('[data-cbd]');
+ if(cbd)cbd.onclick=function(){var c=syncStatus&&syncStatus.conflict;if(c&&c.missing&&c.missing[0])syncSettle(c.missing[0],false)};
  var b=document.getElementById('syConnect');if(b)b.style.display=(cfgd&&!conn)?'':'none';
  var t=document.getElementById('syOn');if(t){t.checked=conn&&syncIsOn();t.disabled=!conn}
  var n=document.getElementById('syNow');if(n)n.style.display=conn?'':'none';
