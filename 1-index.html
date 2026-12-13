@@ -132,6 +132,7 @@ main{min-width:0}
   display:flex;align-items:center;gap:8px;margin-inline-end:8px;
   font-size:15px;font-weight:700;color:var(--ink);white-space:nowrap;
 }
+.topbar .syncchip{display:none;align-items:center;font-size:11.5px;line-height:1.6;color:var(--mute);white-space:nowrap;margin-inline-start:8px;vertical-align:middle}
 .topbar .brand i{
   width:28px;height:28px;border-radius:9px;flex:none;
   background:linear-gradient(135deg,var(--g2),var(--g));color:var(--onG);
@@ -751,14 +752,14 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
  <link rel="apple-touch-icon" href="apple-touch-icon.png">
- <meta name="version" content="3.0.3">
- <script>window.PHARMACY_BUILD_VERSION='3.0.3';</script>
+ <meta name="version" content="3.0.4">
+ <script>window.PHARMACY_BUILD_VERSION='3.0.4';</script>
 </head>
 <body class="locked">
 <div id="lock" style="display:none"></div>
 <div class="topbar np" id="topbar">
  <button id="sideBtn" title="إظهار / إخفاء قائمة الحسابات الجانبية"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="lb">الحسابات</span></button>
- <span class="brand"><i>+</i>حسابات الصيدلية</span>
+ <span class="brand"><i>+</i>حسابات الصيدلية</span><span id="syncChip" class="syncchip" style="display:none"></span>
  <div class="nav"><button id="nbHome" data-nav="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="lb">القائمة الرئيسية</span></button><button id="nbDay" data-nav="day"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg><span class="lb">حركة يوم</span></button><button id="nbSum" data-nav="sum" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span class="lb">إجمالي المديونية</span></button></div>
  <span class="sp"></span>
  <div class="tools">
@@ -2071,8 +2072,11 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
     await this._load();
     var self = this;
     return new Promise(function (resolve, reject) {
+      var hint = null;
+      try { var t0 = self._read(); hint = (t0 && t0.account && t0.account.email) || null; } catch (e) { hint = null; }
       var client = root.google.accounts.oauth2.initTokenClient({
         client_id: self.cfg.clientId,
+        hint: hint || undefined,
         scope: self.cfg.scopes,
         callback: function (r) {
           if (r && r.access_token) resolve(r);
@@ -3715,7 +3719,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='3.0.3',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='3.0.4',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -3818,6 +3822,12 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'3.0.4',items:[
+  'التغيير بيوصل للجهاز التاني في ثواني: البرنامج بيبص على ملف Drive كل 5 ثواني طول ما البرنامج مفتوح.',
+  'بعد كل حفظ التغيير بيترفع في ثانية تقريبًا، والبرنامج بيبص على الملف تاني على طول بعده.',
+  'البحث بيتوقف لما البرنامج يكون في الخلفية، وبيزامن فورًا أول ما ترجع له.',
+  'مؤشر صغير في الشريط العلوي بيقول حالة المزامنة بدل رسالة «تم التزامن» اللي كانت بتمنع الشغل.',
+  'نفس السلوك في نسخة الكمبيوتر والموقع، وقواعد الدمج زي ما هي.']},
  {v:'3.0.3',items:[
   'المزامنة بقت تكمل لما كلمة سر المدير تتغير على جهاز تاني، بدل ما تقف وتطلب منك تراجع النسختين.',
   'قاعدة دمج لكل حقل في الملف: عدادات الأحدث، إعدادات الطرف اللي غيّرها، وسجل الحركات بيتجمع كله.',
@@ -4055,6 +4065,8 @@ function syncBuild(){
    ?new S.GoogleDrive({request:request,folderName:syncCfg.folderName||'حسابات الصيدلية'})
    :new S.Drive({request:request}),
   name:syncCfg.dataFile||'pharmacy-data.json',
+  pollMs:5000,
+  pushFollowMs:300,
   deviceId:syncDeviceId(),
   getText:function(){if(!_tabHeld||_dirty||_localProblem)throw window.PharmacySync.SyncError('local','local changes are not saved');return syncSerialize()},
   applyText:syncApplyRemote,
@@ -4063,7 +4075,7 @@ function syncBuild(){
   getState:syncGetState,
   setState:syncSetState,
   lastConflict:syncLastConflict(),
-  onStatus:function(st){syncStatus=st;if(st.conflict&&st.conflict.name)syncRememberConflict(st.conflict);syncAnnounce(st);syRender()}
+  onStatus:function(st){syncStatus=st;if(st.conflict&&st.conflict.name)syncRememberConflict(st.conflict);syncAnnounce(st);syRender();syncChip();if(st.phase==='auth'){try{syncArmGesture()}catch(e){}}}
  });
  return syncEngine}
 function syncLastConflict(){try{return JSON.parse(localStorage.getItem('pharmacy-sync-conflict')||'null')}catch(e){return null}}
@@ -4098,22 +4110,40 @@ function syncAccountNow(){
 function syncTokenFresh(){
  try{var t=JSON.parse(localStorage.getItem('pharmacy-sync-tokens')||'null');return !!(t&&t.expires_at&&t.expires_at>Date.now())}catch(e){return false}
 }
+/* أول لمسة كخطة احتياطية بس: بنحاول التجديد الصامت الأول من غير أي لمسة. */
+function syncArmGesture(){
+ var e=syncBuild();if(!e)return false;
+ e.enabled=true;
+ var once=function(){
+  document.removeEventListener('pointerdown',once,true);document.removeEventListener('keydown',once,true);
+  e.runNow().then(function(){syRender()}).catch(function(){syRender()});
+ };
+ document.addEventListener('pointerdown',once,true);document.addEventListener('keydown',once,true);
+ return true;
+}
+/* تجديد صامت للتوكن من غير لمسة: نفس الطلب اللي جوجل بترجّعه صامت طول ما الجلسة شغالة. */
+function syncTrySilent(){
+ return new Promise(function(res){
+  var a=null;try{a=syncMakeAuth()}catch(x){}
+  if(!a||!a.silent)return res(false);
+  try{a.silent().then(function(t){res(!!t)}).catch(function(){res(false)})}catch(e){res(false)}
+ });
+}
 function syncStartQuiet(){
  if(!syncIsConfigured()||!syncIsOn()){syRender();return Promise.resolve(false)}
  return syncAccountNow().then(function(acc){
   if(!acc){syRender();return false}
   syncAccount=acc;
   if(!syncStatus||syncStatus.phase==='off')syncStatus={phase:'idle'};
-  /* الكمبيوتر (bridge) مالوش نوافذ، وكذلك مزامنة مايكروسوفت: بيبدأوا على طول. التأجيل للمتصفح مع Google بس */
+  /* الكمبيوتر (bridge) مالوش نوافذ، وكذلك مزامنة مايكروسوفت: بيبدأوا على طول. */
   if(syncBridge||!syncGoogle||syncTokenFresh())return syncStart();
   var e=syncBuild();if(!e)return false;
   e.enabled=true;syRender();
-  var once=function(){
-   document.removeEventListener('pointerdown',once,true);document.removeEventListener('keydown',once,true);
-   e.runNow().then(function(){syRender()}).catch(function(){syRender()});
-  };
-  document.addEventListener('pointerdown',once,true);document.addEventListener('keydown',once,true);
-  return true;
+  /* على الموبايل: بنجرّب التجديد الصامت فورًا بدل ما نستنى لمسة، واللمسة احتياطي لو المتصفح رفض. */
+  return syncTrySilent().then(function(ok){
+   if(ok){return e.runNow().then(function(){syRender()}).catch(function(){syRender()})}
+   syncArmGesture();return true;
+  });
  });
 }
 function syncStart(){
@@ -4165,10 +4195,9 @@ function syncNow(){
   var e=syncBuild();if(!e)return null;
   if(e.enabled){e._blocked=false;return e.runNow();}e.setEnabled(true);return null;
  }).then(function(r){
-  if(r&&(r.result==='push'||r.result==='pull'||r.result==='none'))toast(r.result==='none'?'البيانات متزامنة بالفعل':'تم التزامن');
-  else if(r&&r.result==='conflict'){var cc=syncStatus&&syncStatus.conflict;if(!cc||cc.unique===true)toast('حصل تعارض واتحفظت النسختين');}
-  else if(r&&r.result==='offline')toast('مفيش اتصال بالنت — هيتم الرفع أول ما يرجع');
+  if(r&&r.result==='conflict'){var cc=syncStatus&&syncStatus.conflict;if(!cc||cc.unique===true)toast('حصل تعارض واتحفظت النسختين');}
   else if(r&&r.result==='error')toast(syncStatus&&syncStatus.code==='verify'?'تعذر تأكيد نسخة آمنة على Drive. المزامنة ما خلصتش':'المزامنة ماخلصتش: '+((r.error&&r.error.message)||''));
+  syncChip();
   syRender();
  }).catch(function(e){notify('تعذر التزامن: '+((e&&e.message)||e))});
 }
@@ -4184,12 +4213,26 @@ function syncAnnounce(st){
   try{toast((st.conflict.kept==='remote'?'نسخة الجهاز ده اتحفظت في ملف ':'نسخة الجهاز التاني اتحفظت في ملف ')+st.conflict.name)}catch(e){}
   return;
  }
- if(st.lastResult==='pull'&&st.lastAt&&syncAnnounced!=='p:'+st.lastAt){
-  syncAnnounced='p:'+st.lastAt;
-  try{toast('وصل تحديث من '+syncLabel)}catch(e){}
- }
+ syncChip();
 }
 function syTime(ts){if(!ts)return '';var d=new Date(ts);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+/* مؤشر صغير في الشريط العلوي بدل رسالة «تم المزامنة»: نقطة واسم الحالة، مش بيمنع أي شغل. */
+function syncChip(){
+ var el=document.getElementById('syncChip');if(!el)return;
+ if(!syncIsConfigured()||!syncIsOn()||!syncAccount){el.style.display='none';return}
+ var p=(syncStatus&&syncStatus.phase)||'off',txt='',col='var(--mute)';
+ if(p==='syncing'){txt='بيتم التزامن';col='var(--mute)'}
+ else if(p==='ok'){txt='متزامن';col='#2e7d32'}
+ else if(p==='offline'){txt='مفيش نت';col='#b26a00'}
+ else if(p==='auth'){txt='محتاج دخول';col='#b26a00'}
+ else if(p==='choice'){txt='محتاج اختيارك';col='#b26a00'}
+ else if(p==='conflict'){txt='فيه تعارض';col='#b26a00'}
+ else if(p==='error'){txt='المزامنة واقفة';col='var(--red)'}
+ else if(p==='idle'){txt='جاهز';col='var(--mute)'}
+ else {el.style.display='none';return}
+ el.style.display='inline-flex';
+ el.innerHTML='<i style="width:7px;height:7px;border-radius:50%;background:'+col+';display:inline-block;margin-inline-end:5px"></i>'+esc(txt);
+}
 function syncPhaseText(){
  var p=(syncStatus&&syncStatus.phase)||'off';
  if(p==='syncing')return 'بيتم التزامن…';
@@ -4270,8 +4313,11 @@ function syncBoot(){
    if(!document.body.classList.contains('locked'))syncStart().then(function(){syRender()});
   }).catch(function(e){notify('تعذر إكمال تسجيل الدخول: '+((e&&e.message)||e))});
  }
- window.addEventListener('online',function(){if(syncEngine&&syncEngine.enabled)syncEngine.runNow()});
- document.addEventListener('visibilitychange',function(){if(!document.hidden&&syncEngine&&syncEngine.enabled)syncEngine.runNow()});
+ window.addEventListener('online',function(){if(syncEngine&&syncEngine.enabled)try{syncEngine.resume()}catch(e){}});
+ document.addEventListener('visibilitychange',function(){
+  if(!syncEngine||!syncEngine.enabled)return;
+  try{if(document.hidden)syncEngine.pause();else syncEngine.resume()}catch(e){}
+ });
 }
 
 showLoadBanner();
