@@ -522,7 +522,6 @@ button.del.ed:hover{background:var(--gl);color:var(--g)}
 #setPanel .stabs button.on{background:var(--gl);color:var(--g);border-color:color-mix(in srgb,var(--g) 26%,transparent)}
 .spg{display:none}
 .spg.on{display:block}
-#tour{display:none}
 .zg{display:flex;align-items:center;gap:6px}
 .zg button{padding:6px 10px}
 .zg b{min-width:52px;text-align:center;font-size:13.5px;color:var(--ink)}
@@ -580,6 +579,19 @@ button.del.ed:hover{background:var(--gl);color:var(--g)}
 @media (max-width:560px){.qtg{grid-template-columns:1fr}}
 .dbody .seg{margin:6px 0}
 .dbody .seg button{white-space:normal}
+.ablist{display:flex;flex-direction:column}
+.ablist .abrow2{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:11px 2px;border-bottom:1px solid var(--line);font-size:13.5px}
+.ablist .abrow2:last-child{border-bottom:0}
+.ablist .abrow2>span{color:var(--mute);white-space:nowrap}
+.ablist .abrow2>b{font-weight:600;text-align:left;flex:1;min-width:0}
+.ablist button.abrow2{width:100%;background:transparent;border:0;border-bottom:1px solid var(--line);font:inherit;color:inherit;cursor:pointer;border-radius:0;padding:11px 2px}
+.ablist button.abrow2:hover{background:var(--hov)}
+.ablist button.abrow2:last-child{border-bottom:0}
+.ablist button.abrow2>span{color:var(--ink)}
+.ablist .chev2{width:17px;height:17px;stroke:var(--mute);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.ablist .abcr{direction:rtl;font-weight:500;font-size:12.5px}
+.abrow{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--gl);border:1px solid color-mix(in srgb,var(--g) 26%,transparent);border-radius:10px;padding:9px 12px;margin-bottom:14px}
+.abrow b{font-size:16px;color:var(--g)}
 .hlist{display:grid;gap:8px}
 .hlist button{width:100%;text-align:start;margin:0}
 .logf{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
@@ -637,18 +649,6 @@ body.locked #lock{display:flex}
 #lock .ulink{width:100%;margin-top:12px;font-size:13px}
 #lock .pwho{display:flex;align-items:center;gap:10px;background:var(--hov);border:1px solid var(--line);border-radius:12px;padding:12px 15px;margin-bottom:16px}
 
-/* ---------- tour ---------- */
-#tour{position:fixed;inset:0;z-index:2500;direction:rtl}
-#tour .tspot{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px rgba(8,14,18,.6);outline:2px solid var(--g);outline-offset:2px;pointer-events:none;transition:all .2s}
-#tour .tbox{
-  position:fixed;width:340px;max-width:calc(100vw - 16px);background:var(--card);color:var(--ink);
-  border:1px solid var(--line);border-radius:var(--rl2);padding:16px 18px;box-shadow:var(--sh2);
-}
-#tour h3{margin:0 0 6px;font-size:16px;color:var(--g)}
-#tour p{margin:0 0 14px;line-height:1.8;font-size:14px}
-#tour .tnav{display:flex;gap:6px;align-items:center}
-#tour .tnav>span{flex:1;font-size:12.5px;color:var(--mute)}
-@media (prefers-reduced-motion:reduce){#tour .tspot{transition:none}}
 
 /* ---------- permission gates ---------- */
 body.p-notx [data-qt],body.p-notx #qslot,body.p-notx.p-noedit #entry,body.p-notx #entry:not(.editing),
@@ -681,6 +681,19 @@ body.has-banner .topbar{top:var(--bkH,52px)}
 
 /* ---------- print ---------- */
 .pr{display:none}
+/* ---------- tour ---------- */
+#tour{position:fixed;inset:0;z-index:2500;direction:rtl}
+#tour .tspot{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px rgba(8,14,18,.6);outline:2px solid var(--g);outline-offset:2px;pointer-events:none;transition:all .2s}
+#tour .tbox{
+  position:fixed;width:340px;max-width:calc(100vw - 16px);background:var(--card);color:var(--ink);
+  border:1px solid var(--line);border-radius:var(--rl2);padding:16px 18px;box-shadow:var(--sh2);
+}
+#tour h3{margin:0 0 6px;font-size:16px;color:var(--g)}
+#tour p{margin:0 0 14px;line-height:1.8;font-size:14px}
+#tour .tnav{display:flex;gap:6px;align-items:center}
+#tour .tnav>span{flex:1;font-size:12.5px;color:var(--mute)}
+@media (prefers-reduced-motion:reduce){#tour .tspot{transition:none}}
+
 @media print{
   :root{--bg:#fff;--bg2:#fff;--card:#fff;--ink:#000;--mute:#333;--line:#999;--line2:#ccc;--g:#000;--g2:#000;--gl:#eee;--rl:#fff;--al:#fff;--hov:#fff;--onG:#000;--sh:none;--sh2:none}
   body{background:#fff!important;color:#000!important;zoom:1!important;font-size:12px}
@@ -713,6 +726,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+ <script>window.PHARMACY_BUILD_VERSION='7.1.0';</script>
 </head>
 <body class="locked">
 <div id="lock" style="display:none"></div>
@@ -725,7 +739,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   <span class="usr np" id="usrChip" style="display:none"></span>
   <span id="elevBar" title="دخلت بصلاحيات المدير"><svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3"/><rect x="4" y="11" width="16" height="10" rx="2"/></svg><span>وضع المدير</span><b id="elevLeft">5:00</b><button id="elevOff">إنهاء</button></span>
   <button id="elevBtn" class="ib" title="دخول المدير بكلمة السر (مؤقت)"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M17 6l2 2M14 9l2 2"/></svg></button>
-  <button id="helpBtn" class="ib" title="مساعدة: جولة سريعة في البرنامج"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.8M12 17.2v.3"/></svg></button>
+  <button id="helpBtn" class="ib" title="مساعدة"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.8M12 17.2v.3"/></svg></button>
   <div class="setwrap"><button id="alBtn" class="ib" title="التنبيهات"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="alBadge"></span></button><div id="alPanel"></div></div><span class="vsep"></span>
   <div class="setwrap"><button id="setBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="lb">الإعدادات</span></button>
    <div id="setPanel">
@@ -2212,7 +2226,7 @@ function renderMain(){
  h+='<div class="pr"><h1>'+aTitle+': '+esc(a.name)+'</h1>'+(tab==='mo'?'':'<div>الفترة: '+(from||'البداية')+' إلى '+(to||today())+'</div>')+'<div>تاريخ الطباعة: '+today()+'</div><div>الرصيد الحالي: <b>'+fmt(Math.abs(t.b))+'</b>'+(t.b<0?' (لصالحك)':'')+(o?'':' | المتأخرات: '+fmt(ag0.arrears))+'</div><br></div>';
  h+=tab==='mo'?monthlyHtml(a):tab==='docs'?listOf(a,listKind):statementKind==='pay'?listOf(a,'pay'):statement(a);
  m.innerHTML=h+'</div></div>';
- setType(ftype);fillEdit();accTourCheck();
+ setType(ftype);fillEdit();
 }
 
 function fillEdit(){
@@ -2356,7 +2370,7 @@ function sumHtml(){
  if(sups().length)h+='<h2 class="np" style="margin-top:16px">ملخص الموردين</h2>'+kpiHtml()+(c?'<div class="ins np">'+c+'</div>':'');
  h+=monthAllHtml();return h;
 }
-function welcomeHtml(){return '<div class="card welcome"><h1>أهلاً بيك في حسابات الصيدلية</h1><p>البرنامج بيحسب اللي عليك لكل مورد، وبينبّهك لما يكون فيه دفع متأخر أو ميعاده قرّب. ابدأ بالخطوات دي:</p><ol class="wsteps"><li><b>أضف أول مورد</b><span>اكتب اسمه، ولو عليك له فلوس من قبل اكتبها كرصيد سابق.</span></li><li><b>سجّل الفواتير</b><span>كل فاتورة بتستلمها: تاريخها ومبلغها ورقمها.</span></li><li><b>سجّل الدفع</b><span>كل مبلغ بتدفعه للمورد، والبرنامج يحسب الباقي والمتأخر لوحده.</span></li></ol><div class="row np"><button id="wAdd" data-addacc="sup">+ أضف أول مورد</button><button class="sec" data-tour="1">جولة سريعة في البرنامج</button></div></div>'}
+function welcomeHtml(){return '<div class="card welcome"><h1>أهلاً بيك في حسابات الصيدلية</h1><p>البرنامج بيحسب اللي عليك لكل مورد، وبينبّهك لما يكون فيه دفع متأخر أو ميعاده قرّب. ابدأ بالخطوات دي:</p><ol class="wsteps"><li><b>أضف أول مورد</b><span>اكتب اسمه، ولو عليك له فلوس من قبل اكتبها كرصيد سابق.</span></li><li><b>سجّل الفواتير</b><span>كل فاتورة بتستلمها: تاريخها ومبلغها ورقمها.</span></li><li><b>سجّل الدفع</b><span>كل مبلغ بتدفعه للمورد، والبرنامج يحسب الباقي والمتأخر لوحده.</span></li></ol><div class="row np"><button id="wAdd" data-addacc="sup">+ أضف أول مورد</button></div></div>'}
 function renderHome(m){
  var o=htab==='ot';
  if(htab==='sum'){m.innerHTML='<div class="card"><div class="pr"><div>إجمالي المديونية كاملة - تاريخ الطباعة: '+today()+'</div><br></div><div class="np" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px"><h1 style="margin:0">إجمالي المديونية كاملة</h1><button class="sec" data-go="pr">تقرير فترة (مدفوعات / فواتير)</button>'+printMenu('pagePrint')+'</div>'+sumHtml()+'</div>';return}
@@ -2430,7 +2444,6 @@ document.getElementById('main').onclick=function(e){
  if((x=cl('[data-qt]'))){openQuickTx(x.dataset.qt);return}
  if((x=cl('[data-mode]'))){fullMode=x.dataset.mode==='f';try{localStorage.setItem(FMK,fullMode?'f':'s')}catch(_){}renderMain();document.querySelector('[data-mode="'+(fullMode?'f':'s')+'"]').focus({preventScroll:true});return}
  if((x=cl('[data-chart]'))){chartMode=x.dataset.chart;try{localStorage.setItem(CK,chartMode)}catch(_){}renderMain();var bc=document.querySelector('[data-chart="'+chartMode+'"]');if(bc)bc.focus({preventScroll:true});return}
- if(cl('[data-tour]')){tourStart();return}
  if((x=cl('.hint'))){e.stopPropagation();dlg('شرح',esc(x.dataset.tip),[['فهمت','']]);return}
  if(d.go){htab=d.go;db.sel=null;renderMain();renderBar();window.scrollTo(0,0);return}
  if(d.prk){prK=d.prk;renderMain();return}
@@ -2840,7 +2853,7 @@ function applyPerms(){var b=document.body;['tx','edit','del','acc','delacc'].for
  var c=document.getElementById('usrChip');if(!c)return;if(!auth){c.style.display='none';return}c.style.display='';
  c.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>'+(ROLE==='emp'?esc(empName()):esc(auth&&auth.mname?auth.mname:'مدير الحسابات'))+'</span>';
  c.title=ROLE==='emp'?'الموظف: '+empName()+' — '+permTxt(EMP):'مدير الحسابات: '+auth.user}
-function unlock(){lockEl.style.display='none';document.body.classList.remove('locked');ELEV=false;ELEV_UNTIL=0;if(ELEV_TMR){clearInterval(ELEV_TMR);ELEV_TMR=null};document.body.classList.toggle('isemp',ROLE==='emp');applyPerms();if(ROLE==='emp'){var vb=sp.querySelector('[data-st="v"]');if(vb)vb.click();setTimeout(function(){toast('أهلًا '+empName()+' — '+permTxt(EMP))},300)}render();idleReset();setTimeout(newCheck,900);try{if(!localStorage.getItem('pharmacy-tour-v1'))setTimeout(tourStart,700)}catch(e){}try{syncStart()}catch(e){}}
+function unlock(){lockEl.style.display='none';document.body.classList.remove('locked');ELEV=false;ELEV_UNTIL=0;if(ELEV_TMR){clearInterval(ELEV_TMR);ELEV_TMR=null};document.body.classList.toggle('isemp',ROLE==='emp');applyPerms();try{if(!localStorage.getItem('pharmacy-tour-v1'))setTimeout(tourStart,700)}catch(e){}if(ROLE==='emp'){var vb=sp.querySelector('[data-st="v"]');if(vb)vb.click();setTimeout(function(){toast('أهلًا '+empName()+' — '+permTxt(EMP))},300)}render();idleReset();setTimeout(newCheck,900);try{syncStart()}catch(e){}}
 var PK=null;
 function ini2(s){var w=String(s||'').trim().split(/\s+/)[0]||'';return w.slice(0,2)}
 function userList(){
@@ -3357,7 +3370,7 @@ document.addEventListener('focusout',function(e){var el=e.target;if(!(el.matches
 window.addEventListener('scroll',function(){calcTip.style.display='none'},true);
 
 /* ===== v32: edit account name / type ===== */
-/* ===== v30: add account dialog / quick entry / tour / settings tabs / exit backup ===== */
+/* ===== v30: add account dialog / quick entry / settings tabs / exit backup ===== */
 function openAddAcc(kind){if(!can('acc')){deny();return}kind=kind==='oth'?'oth':'sup';var dir=1;
  dlg('إضافة حساب جديد','<label>نوع الحساب</label><div class="seg" id="naKind"><button data-k="sup">مورد</button><button data-k="oth">حساب أخرى (تحت التصريف / مستلزمات)</button></div>'+
   '<label>الاسم</label><input id="naName" placeholder="اسم المورد أو الحساب">'+
@@ -3403,34 +3416,6 @@ function openQuickTx(type){
  ['qtDate','qtAmt'].forEach(function(k,i){document.getElementById(k).addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.ctrlKey){e.preventDefault();e.stopPropagation();document.getElementById(i?'qtNo':'qtAmt').focus()}})});
  document.getElementById(pre?'qtAmt':'qtAcc').focus()}
 
-var TOUR=[
- ['#nbHome','القائمة الرئيسية','دي الصفحة الأساسية: فيها كل الموردين واللي عليك لكل واحد. تقدر ترجعلها في أي وقت من الزرار ده.'],
- ['#wAdd','ابدأ من هنا','أضف أول مورد، وبعدها سجّل فواتيره والدفع.'],
- ['#qaBar','تسجيل سريع','سجّل فاتورة أو دفع لأي مورد من هنا على طول من غير ما تفتح حسابه، أو أضف مورد جديد.'],
- ['#hStats','أهم الأرقام','هنا إجمالي اللي عليك للموردين، والمتأخرات وعدد الموردين المتأخرين. في «كل التفاصيل» هتشوف أرقام الشهر كمان.'],
- ['#hq','البحث','اكتب جزء من اسم المورد عشان توصله بسرعة.'],
- ['#hTable','قائمة الموردين','اضغط على أي مورد لفتح حسابه. بتشوف فيه آخر فواتير وآخر دفع والمتأخرات والرصيد.'],
- ['#modeSeg','مختصر أو كل التفاصيل','مختصر بيوري الأساسيات. كل التفاصيل بتضيف أرقام الشهر والرسوم وباقي أعمدة الجدول.'],
- ['#nbDay','حركة يوم','كل الفواتير والدفع والمرتجعات اللي اتسجلت في يوم معين.'],
- ['#alBtn','التنبيهات','هنا بيظهر الموردين المتأخرين واللي ميعاد دفعهم قرّب.'],
- ['#setBtn','الإعدادات','المظهر، والمزامنة والنسخ الاحتياطي، والبيانات، والطباعة، والأمان (الموظفين وكلمة السر).'],
- ['#sideBtn','قائمة الحسابات','لو عايز تشوف كل الحسابات على جنب وأنت جوه حساب، اضغط هنا.'],
- ['#helpBtn','المساعدة','من هنا تلاقي الجولات، واختصارات الكيبورد، ودليل الاستخدام.']];
-var tourI=0,tourL=[],tourEl=document.createElement('div');tourEl.id='tour';tourEl.className='np';document.documentElement.appendChild(tourEl);
-function tourStart(){if(document.body.classList.contains('locked'))return;dclose();sp.style.display='none';alp.style.display='none';
- if(db.sel||(htab!=='co'&&htab!=='ot')){db.sel=null;editId=null;htab='co'}render();tourGo(TOUR,'pharmacy-tour-v1')}
-var tourKey='pharmacy-tour-v1';function tourGo(L,k){tourKey=k;tourL=L.filter(function(t){var e=document.querySelector(t[0]);return e&&e.getClientRects().length});tourI=0;if(tourL.length)tourShow()}
-function tourEnd(){tourEl.style.display='none';tourEl.innerHTML='';try{localStorage.setItem(tourKey,'1')}catch(e){}}
-function tourShow(){var t=tourL[tourI];if(!t){tourEnd();return}var el=document.querySelector(t[0]);if(!el){tourI++;tourShow();return}
- el.scrollIntoView({block:'nearest'});var r=el.getBoundingClientRect(),p=6,last=tourI===tourL.length-1;
- tourEl.innerHTML='<div class="tspot" style="top:'+(r.top-p)+'px;left:'+(r.left-p)+'px;width:'+(r.width+2*p)+'px;height:'+(r.height+2*p)+'px"></div><div class="tbox" role="dialog"><h3>'+t[1]+'</h3><p>'+t[2]+'</p><div class="tnav"><span><span class="num">'+(tourI+1)+'</span> من <span class="num">'+tourL.length+'</span></span>'+(last?'':'<button class="sec" data-t="x">تخطي</button>')+(tourI?'<button class="sec" data-t="p">السابق</button>':'')+'<button data-t="n">'+(last?'إنهاء':'التالي')+'</button></div></div>';
- tourEl.style.display='block';var b=tourEl.querySelector('.tbox'),bh=b.offsetHeight,bw=b.offsetWidth,W=innerWidth,H=innerHeight;
- var top=r.bottom+p+10;if(top+bh>H-8)top=r.top-p-10-bh;if(top<8)top=Math.max(8,Math.min(H-bh-8,r.top+12));
- b.style.top=top+'px';b.style.left=Math.max(8,Math.min(W-bw-8,r.left+r.width/2-bw/2))+'px';
- var nb=tourEl.querySelector('[data-t="n"]');if(nb)nb.focus()}
-tourEl.onclick=function(e){var b=e.target.closest('[data-t]');if(!b)return;var k=b.dataset.t;if(k==='n'){tourI++;tourShow()}else if(k==='p'){tourI--;tourShow()}else tourEnd()};
-document.addEventListener('keydown',function(e){if(tourEl.style.display!=='block')return;e.stopPropagation();if(e.key==='Escape')tourEnd();else if(e.key==='ArrowLeft'||e.key==='Enter'){e.preventDefault();tourI++;tourShow()}else if(e.key==='ArrowRight'&&tourI>0){tourI--;tourShow()}},true);
-window.addEventListener('resize',function(){if(tourEl.style.display==='block')tourShow()});
 document.getElementById('helpBtn').onclick=function(e){e.stopPropagation();showHelp()};
 
 document.addEventListener('click',function(e){document.querySelectorAll('.dd.open').forEach(function(d){if(!d.contains(e.target))menuSet(d,false)})});
@@ -3458,7 +3443,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='7.0.9',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='7.1.0',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -3489,24 +3474,82 @@ function editAcc(){var a=acc();if(!a)return;if(!can('acc')){deny();return}var ki
   document.getElementById('eaNote').textContent=kind===k0?'':(kind==='oth'?'الحساب هيتنقل لـ «حسابات أخرى»، ومش هيتحسب له متأخرات.':'الحساب هيتنقل لـ «الموردين»، والمتأخرات هتتحسب له.')};
  dlgEl.querySelector('#eaKind').onclick=function(e){var b=e.target.closest('[data-k]');if(b){kind=b.dataset.k;sync()}};sync();document.getElementById('eaTermU').onchange=function(){termHint('eaTerm')};termHint('eaTerm');document.getElementById('eaName').select()}
 
-var TOUR_ACC=[
- ['#entry','تسجيل حركة','اختار النوع (فاتورة / مرتجع / دفع)، واكتب التاريخ والمبلغ والرقم، وبعدين «حفظ». تقدر تكتب عملية حسابية في المبلغ زي 1200+350.'],
- ['#qOpen','إدخال سريع','لو عندك فواتير كتير، سجّلهم مرة واحدة من هنا، أو الصقهم من Excel.'],
- ['#aStats','ملخص الحساب','الرصيد الحالي، والمتأخرات، وآخر دفع للحساب ده.'],
- ['#aTabs','التبويبات','كشف الحساب فيه كل الحركات والدفع. الفواتير والمرتجعات في قائمة واحدة بفلتر، والتقرير الشهري في تبويب لوحده. تفاصيل المتأخرات من الكارت اللي فوق.'],
- ['#aTools','حفظ PDF وطباعة وتصدير','زرار حفظ PDF بيحفظ الصفحة مباشرةً. من السهم جنبه تقدر تطبع أو تصدّر Excel أو تفتح نص واتساب.'],
- ['#editAccBtn','بيانات الحساب','الاسم والنوع، ورقم التليفون، واسم المندوب، ومدة السداد.']];
-var accTourT=null;
-function accTourCheck(){if(accTourT||typeof TOUR_ACC==='undefined'||!TOUR_ACC||!tourEl||tourEl.style.display==='block'||document.body.classList.contains('locked'))return;
- try{if(localStorage.getItem('pharmacy-tour-acc-v1')||!localStorage.getItem('pharmacy-tour-v1'))return}catch(e){return}
- accTourT=setTimeout(function(){accTourT=null;if(acc()&&tourEl.style.display!=='block'&&dlgEl.style.display!=='flex')tourGo(TOUR_ACC,'pharmacy-tour-acc-v1')},500)}
-function showHelp(){dlg('المساعدة','<div class="hlist"><button class="sec" data-h="t1">جولة في القائمة الرئيسية</button><button class="sec" data-h="t2">جولة في صفحة الحساب</button><button class="sec" data-h="k">اختصارات الكيبورد</button><button class="sec" data-h="g">دليل الاستخدام (للطباعة)</button><button class="sec" data-h="n">قائمة إيه الجديد (الإصدار '+APPV+')</button></div>',[['إغلاق']]);
+var tourI=0,tourL=[],tourEl=document.createElement('div');tourEl.id='tour';tourEl.className='np';document.documentElement.appendChild(tourEl);
+function tourStart(){if(document.body.classList.contains('locked'))return;dclose();sp.style.display='none';alp.style.display='none';
+ if(db.sel||(htab!=='co'&&htab!=='ot')){db.sel=null;editId=null;htab='co'}render();tourGo(TOUR,'pharmacy-tour-v1')}
+var tourKey='pharmacy-tour-v1';function tourGo(L,k){tourKey=k;tourL=L.filter(function(t){if(t[3])return true;var e=document.querySelector(t[0]);return e&&e.getClientRects().length});tourI=0;if(tourL.length)tourShow()}
+function tourEnd(){tourEl.style.display='none';tourEl.innerHTML='';try{localStorage.setItem(tourKey,'1')}catch(e){}}
+function tourShow(){var t=tourL[tourI];if(!t){tourEnd();return}if(t[3]){try{t[3]()}catch(e){}}var el=document.querySelector(t[0]);if(!el){tourI++;tourShow();return}
+ el.scrollIntoView({block:'nearest'});var r=el.getBoundingClientRect(),p=6,last=tourI===tourL.length-1;
+ tourEl.innerHTML='<div class="tspot" style="top:'+(r.top-p)+'px;left:'+(r.left-p)+'px;width:'+(r.width+2*p)+'px;height:'+(r.height+2*p)+'px"></div><div class="tbox" role="dialog"><h3>'+t[1]+'</h3><p>'+t[2]+'</p><div class="tnav"><span><span class="num">'+(tourI+1)+'</span> من <span class="num">'+tourL.length+'</span></span>'+(last?'':'<button class="sec" data-t="x">تخطي</button>')+(tourI?'<button class="sec" data-t="p">السابق</button>':'')+'<button data-t="n">'+(last?'إنهاء':'التالي')+'</button></div></div>';
+ tourEl.style.display='block';var b=tourEl.querySelector('.tbox'),bh=b.offsetHeight,bw=b.offsetWidth,W=innerWidth,H=innerHeight;
+ var top=r.bottom+p+10;if(top+bh>H-8)top=r.top-p-10-bh;if(top<8)top=Math.max(8,Math.min(H-bh-8,r.top+12));
+ b.style.top=top+'px';b.style.left=Math.max(8,Math.min(W-bw-8,r.left+r.width/2-bw/2))+'px';
+ var nb=tourEl.querySelector('[data-t="n"]');if(nb)nb.focus()}
+tourEl.onclick=function(e){var b=e.target.closest('[data-t]');if(!b)return;var k=b.dataset.t;if(k==='n'){tourI++;tourShow()}else if(k==='p'){tourI--;tourShow()}else tourEnd()};
+document.addEventListener('keydown',function(e){if(tourEl.style.display!=='block')return;e.stopPropagation();if(e.key==='Escape')tourEnd();else if(e.key==='ArrowLeft'||e.key==='Enter'){e.preventDefault();tourI++;tourShow()}else if(e.key==='ArrowRight'&&tourI>0){tourI--;tourShow()}},true);
+window.addEventListener('resize',function(){if(tourEl.style.display==='block')tourShow()});
+/* ===== الشرح: جولة واحدة على البرنامج كله، 14 خطوة، بتمشي مرة لوحدها وأي وقت من المساعدة ===== */
+function tourHome(){dclose();sp.style.display='none';alp.style.display='none';db.sel=null;editId=null;htab='co';tab='st';render();window.scrollTo(0,0)}
+function tourAcc(t){return function(){dclose();sp.style.display='none';alp.style.display='none';htab='co';db.sel=null;render();var a=sups()[0]||db.accounts[0];if(a){selAcc(a.id);tab=t||'st';render()}window.scrollTo(0,0)}}
+function tourDay(){dclose();sp.style.display='none';alp.style.display='none';db.sel=null;htab='co';render();var b=document.querySelector('[data-nav="day"]');if(b)b.click();window.scrollTo(0,0)}
+function tourSet(t){return function(){dclose();alp.style.display='none';sp.style.display='block';var b=sp.querySelector('[data-st="'+t+'"]');if(b)b.click();
+  /* الضغط على «التالي» بيقفل الإعدادات (قفلة الضغط بره)، فبنفتحها تاني بعد ما الضغطة تخلص */
+  setTimeout(function(){if(tourEl.style.display==='block')sp.style.display='block'},0)}}
+var TOUR=[
+ ['#topbar','التنقل والإعدادات','من فوق بتتنقل بين القائمة الرئيسية وحركة يوم وإجمالي المديونية، وعلى الشمال الإعدادات والمساعدة والتنبيهات والخروج.',tourHome],
+ ['#hStats','إجمالي المديونية والمتأخرات','الكارت الكبير بيجمع اللي عليك لكل الموردين وحسابات أخرى. واللي جنبه المتأخرات: اللي عدّى ميعاده ولسه ما اتدفعش.',tourHome],
+ ['#hTable','قائمة الموردين','كل مورد في سطر: اللي عليه، المتأخرات، آخر فواتير، والرصيد الحالي. تدوس على أي سطر تفتح صفحة الحساب.',tourHome],
+ ['#qaBar','+ فاتورة / + دفع / + مورد جديد','أسرع طريقة للتسجيل: تختار الحساب وتكتب التاريخ والمبلغ. و«+ مورد جديد» لإضافة مورد أو حساب.',tourHome],
+ ['#homeSearch','البحث والفلتر والترتيب','اكتب اسم الحساب تبحث، وترتب بالقائمة، وتختار مختصر أو كل التفاصيل.',tourHome],
+ ['#aStats','صفحة الحساب: الرصيد والمتأخرات','أول ما تفتح حساب بتشوف الرصيد الحالي والمتأخرات ومواعيد السداد، والكارت بيفتحلك التفاصيل.',tourAcc('st')],
+ ['#entry','تسجيل فاتورة أو دفع أو مرتجع','اختار النوع، واكتب التاريخ (24 يعني يوم 24 من الشهر ده) والمبلغ (تقدر تكتب 1200+350) ورقم الفاتورة، وبعدها حفظ.',tourAcc('st')],
+ ['#qOpen','الإدخال السريع','فواتير كتير مرة واحدة: الإدخال السريع، وتقدر تلصقها من Excel.',tourAcc('st')],
+ ['#aTabs','كشف الحساب والفواتير والمرتجعات','تلات تبويبات: كشف الحساب فيه كل الحركات، والفواتير والمرتجعات قايمة بفلتر، والتقرير الشهري للشهر اللي انت فيه.',tourAcc('docs')],
+ ['#aTools','حفظ PDF والطباعة والتصدير','حفظ PDF بيحفظ الصفحة زي ما هي. من السهم جنبه: طباعة، Excel، CSV، أو نص واتساب.',tourAcc('st')],
+ ['#dRes','حركة يوم والتقارير','حركة يوم بتوريك كل اللي اتسجل في يوم واحد. وتقرير فترة من إجمالي المديونية بيجمع المدفوعات أو الفواتير بين تاريخين.',tourDay],
+ ['#setPanel','المزامنة والنسخ الاحتياطي','من الإعدادات ← المزامنة والنسخ: توصل حساب Google، وتشغّل المزامنة التلقائية، وتحفظ نسخة احتياطية أو ترجّع نسخة قديمة.',tourSet('b')],
+ ['#empBtn','الموظفين والصلاحيات','تضيف موظف بكلمة سر، وتحدد له: تسجيل حركات، تعديل، حذف، إضافة موردين. اللي مش مسموح له الزرار بيختفي.',tourSet('s')],
+ ['#chgAuth','الأمان وكلمة السر','من هنا تغيّر كلمة سر المدير واسمه، وتحدد القفل التلقائي بعد عدم الاستخدام، ومدة دخول المدير المؤقت للموظف.',tourSet('s')]
+];
+function showHelp(){dlg('المساعدة','<div class="hlist"><button class="sec" data-h="t">شرح البرنامج</button><button class="sec" data-h="k">اختصارات الكيبورد</button><button class="sec" data-h="n">إيه الجديد (الإصدار '+APPV+')</button><button class="sec" data-h="a">عن البرنامج</button></div>',[['إغلاق']]);
  dlgEl.querySelector('.hlist').onclick=function(e){var b=e.target.closest('[data-h]');if(!b)return;var h=b.dataset.h;dclose();
-  if(h==='t1')tourStart();else if(h==='t2'){var a=db.sel&&acc()||sups()[0]||db.accounts[0];if(!a){notify('أضف حساب الأول عشان تشوف صفحة الحساب');return}selAcc(a.id);tab='st';render();setTimeout(function(){tourGo(TOUR_ACC,'pharmacy-tour-acc-v1')},300)}
-  else if(h==='k')showKeys();else if(h==='g'){db.sel=null;htab='guide';render();window.scrollTo(0,0)}else showNew()}}
+  if(h==='t')tourStart();else if(h==='k')showKeys();else if(h==='a')showAbout();else showNew()}}
+
+/* عن البرنامج: صفوف قصيرة بس — الإصدار، نظام التشغيل، معلومات قانونية، ودليل الاستخدام */
+function osGuess(){
+ var u=navigator.userAgent||'';
+ if(/Android/i.test(u))return 'Android';
+ if(/iPhone|iPad|iPod/i.test(u))return 'iOS';
+ if(/Windows/i.test(u))return 'Windows';
+ if(/Mac OS X|Macintosh/i.test(u))return 'macOS';
+ if(/Linux/i.test(u))return 'Linux';
+ return '—'}
+function showAbout(){
+ var yr=(new Date()).getFullYear();
+ var h='<div class="ablist">'+
+  '<div class="abrow2"><span>الإصدار</span><b class="num" id="abVer">'+esc(APPV)+'</b></div>'+
+  '<div class="abrow2"><span>نظام التشغيل</span><b class="num" id="abOs">'+esc(osGuess())+'</b></div>'+
+  '<div class="abrow2"><span>معلومات قانونية</span><b class="abcr">© '+yr+' حسابات الصيدلية. كل الحقوق محفوظة.</b></div>'+
+  '<button class="abrow2 ablink" id="abGuide"><span>دليل الاستخدام</span><svg class="chev2" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button>'+
+  '</div>';
+ dlg('عن البرنامج',h,[['تمام','']]);
+ /* القيم من البناء الحقيقي: نسخة الكمبيوتر من package.json ونظام التشغيل من الجهاز، ونسخة الويب من متغير البناء */
+ var put=function(v,os){var e=document.getElementById('abVer');if(e&&v)e.textContent=String(v);var o=document.getElementById('abOs');if(o&&os)o.textContent=String(os)};
+ try{
+  if(window.pharmacyApp&&window.pharmacyApp.info){window.pharmacyApp.info().then(function(r){put(r&&r.version,r&&r.os)}).catch(function(){})}
+  else if(window.PHARMACY_BUILD_VERSION){put(window.PHARMACY_BUILD_VERSION)}
+ }catch(e){}
+ var gb=document.getElementById('abGuide');
+ if(gb)gb.onclick=function(){dclose();db.sel=null;htab='guide';render();window.scrollTo(0,0)}}
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'7.1.0',items:[
+  '«شرح البرنامج» بقى جولة واحدة على البرنامج كله: 14 خطوة بالترتيب من القائمة الرئيسية لحد الأمان وكلمة السر. بتشتغل لوحدها أول مرة، وتقدر تعيدها من المساعدة في أي وقت.',
+  'الجولتين القديمين اتشالوا خلاص.',
+  '«عن البرنامج» جديد: الإصدار ونظام التشغيل والحقوق، ومنه تفتح دليل الاستخدام.',
+  'قائمة المساعدة بقت أربع اختيارات: شرح البرنامج، اختصارات الكيبورد، إيه الجديد، عن البرنامج.']},
  {v:'7.0.9',items:[
   'الحذف بقى بيتسجل في ملف البيانات نفسه، فالجهاز التاني بينفّذ الحذف لوحده من غير ما يسألك. يعني السؤال مش هيتكرر على الجهازين.',
   'لو رجّعت حاجة من سلة المحذوفات، العلامة بتتشال، والجهاز التاني بيرجّعها كمان.',
@@ -3609,7 +3652,7 @@ function showNew(){
   b.textContent=open?'إخفاء التعديلات الأخرى':'تعديلات أخرى ('+u.children.length+')';
  };
 }
-function newCheck(){try{var k='pharmacy-seen-ver';if(localStorage.getItem(k)===APPV)return;localStorage.setItem(k,APPV);if(!localStorage.getItem('pharmacy-tour-v1'))return;if(dlgEl.style.display!=='flex'&&tourEl.style.display!=='block')showNew()}catch(e){}}
+function newCheck(){try{var k='pharmacy-seen-ver';if(localStorage.getItem(k)===APPV)return;localStorage.setItem(k,APPV);if(!localStorage.getItem('pharmacy-tour-v1'))return;if(dlgEl.style.display!=='flex')showNew()}catch(e){}}
 
 function guideHtml(){var G=[
  ['البداية','من القائمة الرئيسية اضغط «+ مورد جديد»، واكتب اسم المورد. لو عليك له فلوس من قبل، اكتبها كرصيد سابق واختار «عليّا له». حسابات تحت التصريف والمستلزمات ضيفها كـ «حساب أخرى».'],
@@ -3624,6 +3667,7 @@ function guideHtml(){var G=[
  ['الطباعة والواتساب','اضغط «حفظ PDF» في القائمة أو الحساب لحفظ الصفحة مباشرةً. من السهم جنبه اختار «طباعة» على طابعة، أو استخدم خيارات التصدير الموجودة. جوه حساب المورد تقدر تنسخ الكشف أو تبعته واتساب لو رقم التليفون متسجل.'],
  ['النسخ الاحتياطي','البرنامج بيعمل نسخة كل يوم لوحده. من الإعدادات ← النسخ الاحتياطي تقدر تحفظ نسخة بإيدك، أو ترجّع نسخة قديمة.'],
  ['الموظفين والصلاحيات','من الإعدادات ← الأمان ← الموظفين والصلاحيات تضيف أكتر من موظف، لكل واحد اسم وكلمة سر. الموظف الأساسي بيشوف بس من غير أي تعديل، وتقدر تدّي كل واحد صلاحيات معينة (تسجيل حركات، تعديل، حذف، إضافة موردين، حذف حسابات). اسم الموظف بيظهر فوق في الشاشة.'],
+ ['البيانات وصلاحية Google','البيانات بتتخزن على الجهاز، وفي ملف واحد اسمه pharmacy-data.json جوه مجلد «حسابات الصيدلية» في Google Drive بتاعك — مفيش سيرفر تاني للبرنامج. النسخ الاحتياطية على الجهاز في مجلد PharmacyBackups جوه Documents: آخر 10 نسخ لحظية، ونسخة لكل يوم بتفضل 30 يوم، و5 نسخ بتتحفظ قبل أي استرجاع. كلمة سر المدير بتفضل على الجهاز اللي غيرتها عليه ومش بتترفع على Drive. البرنامج بيستخدم صلاحية واحدة بس: drive.file — بيشوف ويعدّل الملفات اللي هو نفسه عملها بس، ومابيشوفش أي ملف تاني في Drive، ومابيقراش البريد ولا جهات الاتصال ولا التقويم، ومابيبعتش بياناتك لأي حد، ومفيش إعلانات ولا تتبع.'],
  ['إقفال السنة','في أول السنة، من الإعدادات ← البيانات ← إقفال سنة. البرنامج بيرحّل رصيد كل حساب، وبينقل حركات السنة القديمة للأرشيف، وتقدر تشوفها في أي وقت من «أرشيف السنين».']];
  return '<div class="card guide"><div class="np" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px"><h1 style="margin:0">دليل استخدام البرنامج</h1><div style="display:flex;gap:8px"><button class="sec" data-home="1">رجوع</button>'+printMenu('pagePrint')+'</div></div><h1 class="pr">دليل استخدام برنامج حسابات الصيدلية</h1>'+G.map(function(g,i){return '<section><h2><span class="num">'+(i+1)+'</span>. '+g[0]+'</h2><p>'+g[1]+'</p></section>'}).join('')+'</div>'}
 
