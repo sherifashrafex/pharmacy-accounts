@@ -236,11 +236,16 @@ label .wd{font-weight:400}
 .chk input{width:17px!important;height:17px;padding:0!important;margin:0;flex:none;accent-color:var(--g)}
 .row{display:flex;gap:10px;margin-bottom:10px}
 #lock .row{flex-wrap:wrap}
-.pwrap{position:relative;display:block;width:100%}
-.pwrap>input{padding-left:48px!important;width:100%}
-.peye{position:absolute;left:9px;top:50%;transform:translateY(-50%);width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--mute);cursor:pointer;border-radius:9px;padding:0;min-width:0;font:inherit}
-.peye:hover{background:var(--hov);color:var(--ink)}
-.peye svg{width:19px;height:19px;display:block}
+.pwrap{position:relative;display:flex;align-items:stretch;width:100%;line-height:0}
+.pwrap>input{padding-left:52px!important;width:100%;flex:1 1 auto}
+.pwrap>input::-ms-reveal,.pwrap>input::-ms-clear{display:none}
+.pwrap>input::-webkit-credentials-auto-fill-button,.pwrap>input::-webkit-textfield-decoration-container{display:none!important;visibility:hidden;pointer-events:none}
+.peye{position:absolute;left:5px;top:4px;transform:none!important;width:34px;height:32px;display:flex;align-items:center;justify-content:center;border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important;margin:0!important;color:var(--mute);cursor:pointer;border-radius:8px;min-width:0;font:inherit;line-height:0}
+.peye:hover{background:var(--hov)!important;color:var(--ink)}
+.peye:active{background:color-mix(in srgb,var(--ink) 12%,transparent)!important;transform:none!important;filter:none!important}
+.peye:focus{outline:0}
+.peye:focus-visible{outline:2px solid var(--g);outline-offset:1px}
+.peye svg{width:18px;height:18px;display:block;pointer-events:none}
 .keep{display:flex;align-items:center;gap:10px;margin:14px 0 18px;font-size:13px;color:var(--mute);cursor:pointer;user-select:none;line-height:1.4}
 .keep input{appearance:none;-webkit-appearance:none;width:20px;height:20px;margin:0;flex:none;border:1.6px solid var(--line);border-radius:6px;background:var(--card);position:relative;cursor:pointer;transition:border-color .15s,background .15s;box-shadow:none}
 .keep input:hover{border-color:var(--g)}
@@ -2411,6 +2416,7 @@ function addEyes(root){
   inp.parentNode.insertBefore(w,inp);w.appendChild(inp);
   var b=document.createElement('button');b.type='button';b.className='peye';b.setAttribute('aria-label','إظهار كلمة السر');
   b.innerHTML=eyeSvg(false);
+  b.onmousedown=function(ev){ev.preventDefault()};
   b.onclick=function(){var open=inp.type==='password';inp.type=open?'text':'password';b.innerHTML=eyeSvg(open);b.setAttribute('aria-label',open?'إخفاء كلمة السر':'إظهار كلمة السر');try{inp.focus();var n=inp.value.length;inp.setSelectionRange(n,n)}catch(e){}};
   w.appendChild(b);
  });
