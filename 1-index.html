@@ -619,7 +619,7 @@ body.locked #lock{display:flex}
 #lock .urow{display:flex;align-items:center;gap:11px;width:100%;min-height:60px;text-align:right;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;transition:border-color .15s,background .15s;font:inherit;color:inherit}
 #lock .urow:hover{border-color:color-mix(in srgb,var(--g) 45%,transparent);background:var(--hov);filter:none}
 #lock .urow.last{border-color:color-mix(in srgb,var(--g) 38%,transparent)}
-#lock .uav{width:38px;height:38px;border-radius:50%;background:var(--gl);color:var(--g);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;line-height:1;flex:none}
+#lock .uav{width:38px;height:38px;border-radius:50%;background:var(--gl);color:var(--g);display:flex;align-items:center;justify-content:center;font-weight:400;font-size:15px;line-height:1;flex:none;letter-spacing:0}
 #lock .uav.mgr{background:var(--g);color:var(--onG)}
 #lock .utx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 #lock .utx b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2544,10 +2544,11 @@ function applyPerms(){var b=document.body;['tx','edit','del','acc','delacc'].for
  c.title=ROLE==='emp'?'الموظف: '+empName()+' — '+permTxt(EMP):'مدير الحسابات: '+auth.user}
 function unlock(){lockEl.style.display='none';document.body.classList.remove('locked');ELEV=false;ELEV_UNTIL=0;if(ELEV_TMR){clearInterval(ELEV_TMR);ELEV_TMR=null};document.body.classList.toggle('isemp',ROLE==='emp');applyPerms();if(ROLE==='emp'){var vb=sp.querySelector('[data-st="v"]');if(vb)vb.click();setTimeout(function(){toast('أهلًا '+empName()+' — '+permTxt(EMP))},300)}render();idleReset();setTimeout(newCheck,900);try{if(!localStorage.getItem('pharmacy-tour-v1'))setTimeout(tourStart,700)}catch(e){}try{syncStart()}catch(e){}}
 var PK=null;
+function ini2(s){var w=String(s||'').trim().split(/\s+/)[0]||'';return w.slice(0,2)}
 function userList(){
  var L=[];
- if(auth)L.push({k:'own',name:auth.mname||'مدير الحسابات',role:'مدير الحسابات',user:auth.user,ini:'م',mgr:1});
- ((auth&&auth.emps)||[]).forEach(function(e){var nm=String(e.name||e.user||'؟').trim();L.push({k:e.id,name:nm,role:'موظف',user:e.user,ini:nm.charAt(0),mgr:0})});
+ if(auth)L.push({k:'own',name:auth.mname||'مدير الحسابات',role:'مدير الحسابات',user:auth.user,ini:ini2(auth.mname||'مدير'),mgr:1});
+ ((auth&&auth.emps)||[]).forEach(function(e){var nm=String(e.name||e.user||'؟').trim();L.push({k:e.id,name:nm,role:'موظف',user:e.user,ini:ini2(nm),mgr:0})});
  return L;
 }
 function renderPick(){
