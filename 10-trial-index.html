@@ -2,18 +2,8 @@
 <html lang="ar" dir="rtl">
 <head>
 <script>
-/* نسخة تجريبية: عزل بيانات التخزين عن البرنامج الأصلي على نفس النطاق */
-(function(){
-  var P='trial:';
-  try{
-    var sp=Storage.prototype, s=sp.setItem, g=sp.getItem, r=sp.removeItem;
-    sp.setItem=function(k,v){return s.call(this,P+k,v)};
-    sp.getItem=function(k){return g.call(this,P+k)};
-    sp.removeItem=function(k){return r.call(this,P+k)};
-    sp.clear=function(){var ks=[],i;for(i=0;i<this.length;i++){ks.push(this.key(i))}
-      for(i=0;i<ks.length;i++){if(String(ks[i]).indexOf(P)===0){r.call(this,ks[i])}}};
-  }catch(e){}
-})();
+/* نسخة تجريبية: كل مفاتيح التخزين اتغير اسمها لـ triallic-* فمفيش أي تعارض
+   مع البرنامج الأصلي اللي على نفس النطاق. مفيش أي اعتراض لـ localStorage هنا. */
 </script>
 <style>
 #licGate{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;z-index:2147483000;background:#f5f7f8;color:#0f2b28;overflow:auto;-webkit-overflow-scrolling:touch;font-family:"ShamelSans","Segoe UI",Tahoma,system-ui,-apple-system,sans-serif}
@@ -59,12 +49,11 @@ html:not(.lic-unlocked) body{overflow:hidden!important}
   var msg=new TextEncoder().encode('PHARMA-LIC|v1|'+p);
   try{ return nacl.sign.detached.verify(msg,sig,b64(PUB))?'ok':'bad' }catch(e){ return 'code' }
  }
- /* حالة الفتح: لو محفوظة، لازم الكود يتأكد تاني قبل ما البرنامج يبان */
  try{
-  if(/[?&]reset\b/.test(location.search)){localStorage.removeItem('lic:unlocked')}
-  var lic=JSON.parse(localStorage.getItem('lic:unlocked')||'null');
+  if(/[?&]reset\b/.test(location.search)){localStorage.removeItem('triallic-unlocked')}
+  var lic=JSON.parse(localStorage.getItem('triallic-unlocked')||'null');
   if(lic&&check(lic.phone,lic.code)==='ok'){document.documentElement.className+=' lic-unlocked'}
-  else if(lic){localStorage.removeItem('lic:unlocked')}
+  else if(lic){localStorage.removeItem('triallic-unlocked')}
  }catch(e){}
 
  document.addEventListener('DOMContentLoaded',function(){
@@ -78,10 +67,10 @@ html:not(.lic-unlocked) body{overflow:hidden!important}
    if(r==='phone'){msg($('licMsg'),'اكتب رقم موبايل صحيح (11 رقم يبدأ بـ 01).',true);return}
    if(r==='code'){msg($('licMsg'),'الكود مش مظبوط. انسخه كامل من الرسالة.',true);return}
    if(r==='bad'){msg($('licMsg'),'الكود ده مش للرقم ده.',true);return}
-   try{localStorage.setItem('lic:unlocked',JSON.stringify({phone:norm(ph.value),code:cleanCode(cd.value),at:Date.now()}))}catch(e){}
+   try{localStorage.setItem('triallic-unlocked',JSON.stringify({phone:norm(ph.value),code:cleanCode(cd.value),at:Date.now()}))}catch(e){}
    msg($('licMsg'),'',false);
    document.documentElement.className+=' lic-unlocked';
-   try{if(/[?&]reset/.test(location.search)){history.replaceState(null,'',location.pathname)}}catch(e){}
+   try{if(/[?&]reset\b/.test(location.search)){history.replaceState(null,'',location.pathname)}}catch(e){}
   });
  });
 })();
@@ -91,7 +80,7 @@ html:not(.lic-unlocked) body{overflow:hidden!important}
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <title>حسابات الصيدلية</title>
-<script>try{var _t=localStorage.getItem("pharmacy-theme");if(_t==="light"||_t==="dark")document.documentElement.setAttribute("data-theme",_t)}catch(e){}try{var _p=localStorage.getItem("pharmacy-pal-v1");if(_p&&_p!=="teal")document.documentElement.setAttribute("data-pal",_p)}catch(e){}</script>
+<script>try{var _t=localStorage.getItem("triallic-theme");if(_t==="light"||_t==="dark")document.documentElement.setAttribute("data-theme",_t)}catch(e){}try{var _p=localStorage.getItem("triallic-pal-v1");if(_p&&_p!=="teal")document.documentElement.setAttribute("data-pal",_p)}catch(e){}</script>
 <style>
 /* ============================================================================
    حسابات الصيدلية — design system
@@ -827,7 +816,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
    <button id="licBtn" type="button">فتح البرنامج</button>
    <div class="lic-msg" id="licMsg" role="status" aria-live="polite"></div>
   </div>
-  <p class="lic-note">نسخة تجريبية للتجربة بس. البيانات هنا منفصلة عن نسختك الأصلية، والبرنامج الأصلي زي ما هو على رابطه القديم.</p>
+  <p class="lic-note">نسخة تجريبية للتجربة بس. البيانات هنا منفصلة تمامًا عن نسختك الأصلية — تخزين مختلف ومجلد مختلف على Drive — والبرنامج الأصلي زي ما هو على رابطه القديم.</p>
  </div>
 </div>
 
@@ -926,12 +915,12 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     // drive.file: البرنامج بيشوف بس الملفات اللي عملها بنفسه. مفيش صلاحية على باقي الملفات.
     scopes: 'openid email https://www.googleapis.com/auth/drive.file',
     // نسخة الويب / PWA: لازم يكون مسجل في Authorized redirect URIs.
-    webRedirect: 'https://sherifashrafex.github.io/pharmacy-accounts/',
+    webRedirect: 'https://sherifashrafex.github.io/triallic-accounts/',
     // نسخة الكمبيوتر: loopback. البورتات دي لازم تكون مسجلة كـ redirect URIs كمان.
     loopbackPorts: [47821, 47822],
     // اسم ملف البيانات جوه مجلد البرنامج في Drive.
-    dataFile: 'pharmacy-data.json',
-    folderName: 'حسابات الصيدلية'
+    dataFile: 'pharmacy-data-trial.json',
+    folderName: 'حسابات الصيدلية - تجربة'
   };
 });
 
@@ -948,7 +937,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
    transport are injected, so the same file runs under Node for the tests.
 
    Rules the engine keeps:
-     * one file in the app folder: /me/drive/special/approot:/pharmacy-data.json
+     * one file in the app folder: /me/drive/special/approot:/triallic-data.json
      * every write carries If-Match with the eTag we last saw, so a write that would
        land on top of someone else's write is refused by the service (412)
      * on a conflict BOTH copies survive: the remote copy is saved as a dated
@@ -965,7 +954,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   'use strict';
 
   var GRAPH = 'https://graph.microsoft.com/v1.0';
-  var DATA_NAME = 'pharmacy-data.json';
+  var DATA_NAME = 'triallic-data.json';
 
   /* ---------------------------------------------------------------- helpers */
 
@@ -1801,8 +1790,8 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     this.cfg = cfg || {};
     this.store = store;
     this.p = PROVIDERS[this.cfg.provider || 'microsoft'];
-    this.key = 'pharmacy-sync-tokens';
-    this.pkceKey = 'pharmacy-sync-pkce';
+    this.key = 'triallic-sync-tokens';
+    this.pkceKey = 'triallic-sync-pkce';
   }
 
   Auth.prototype.redirectUri = function () {
@@ -1942,7 +1931,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   function GisAuth(cfg, store) {
     this.cfg = cfg || {};
     this.store = store;
-    this.key = 'pharmacy-sync-tokens';
+    this.key = 'triallic-sync-tokens';
     this.script = 'https://accounts.google.com/gsi/client';
   }
 
@@ -2118,7 +2107,7 @@ function showPrivacyPage(){
  '<p style="color:#5b6b69;font-size:13px;margin:0 0 18px">آخر تحديث: ديسمبر 2026</p>'+
  '<p>البرنامج ده تطبيق لحسابات الموردين بيعمل على الكمبيوتر والموبايل. الصفحة دي بتقول بالظبط البرنامج بيعمل إيه ببيانات Google.</p>'+
  '<h2 style="font-size:16px;color:#0b7a6c;margin:22px 0 6px">البرنامج بيقرا إيه</h2>'+
- '<p>صلاحية واحدة بس: <code style="direction:ltr;display:inline-block">drive.file</code>. معناها إن البرنامج بيقدر يشوف ويعدّل الملفات اللي هو نفسه عملها في Google Drive، ومش بيشوف غيرها. عمليًا ده ملف بيانات واحد اسمه pharmacy-data.json جوه مجلد اسمه «حسابات الصيدلية»، وملفات نسخ احتياطية من نفس النوع البرنامج بيعملها لو حصل تعارض بين جهازين.</p>'+
+ '<p>صلاحية واحدة بس: <code style="direction:ltr;display:inline-block">drive.file</code>. معناها إن البرنامج بيقدر يشوف ويعدّل الملفات اللي هو نفسه عملها في Google Drive، ومش بيشوف غيرها. عمليًا ده ملف بيانات واحد اسمه triallic-data.json جوه مجلد اسمه «حسابات الصيدلية»، وملفات نسخ احتياطية من نفس النوع البرنامج بيعملها لو حصل تعارض بين جهازين.</p>'+
  '<h2 style="font-size:16px;color:#0b7a6c;margin:22px 0 6px">البرنامج مابيعملهوش</h2>'+
  '<p>مابيشوفش أي ملف تاني في Drive، ومابيقراش البريد ولا جهات الاتصال ولا التقويم، ومابيبعتش البيانات لأي سيرفر تابع للبرنامج، ومفيش إعلانات ولا تتبع.</p>'+
  '<h2 style="font-size:16px;color:#0b7a6c;margin:22px 0 6px">البيانات بتتحفظ فين</h2>'+
@@ -2132,7 +2121,7 @@ function showPrivacyPage(){
 }
 (function(){
 if(/[?&]privacy/.test(location.search)){showPrivacyPage();return}
-var KEY='pharmacy-accounts-v1',db={accounts:[],sel:null};
+var KEY='triallic-accounts-v1',db={accounts:[],sel:null};
 var FS=window.pharmacyDB,_src='main',_corrupt='',_mirror=false;
 try{var _l=FS&&FS.load();
  if(_l&&typeof _l==='object'){_src=String(_l.source||'main');_corrupt=String(_l.corrupt||'');_l=typeof _l.data==='string'?_l.data:''}
@@ -2407,7 +2396,7 @@ function lastCell(a,type){var x=lastOf(a,type);if(!x)return '<td class="lc none"
 function showLast(id,type){var a=db.accounts.find(function(z){return z.id===id}),x=a&&lastOf(a,type);if(!x)return;
  var tt=type==='inv'?'فواتير':'دفعات',rows=x.l.slice().sort(function(p,q){return (p.ts||0)-(q.ts||0)}).map(function(t){return '<tr><td>'+esc(t.no||'')+'</td><td class="c-'+type+'">'+fmt(t.amount)+'</td><td>'+esc(t.note||'')+'</td></tr>'}).join('');
  dlg('آخر '+tt+' — '+esc(a.name),'<div style="margin-bottom:8px">'+D(x.date)+' — عدد: <span class="num">'+x.n+'</span></div><div class="tw" style="max-height:50vh"><table><thead><tr><th>'+(type==='inv'?'رقم الفاتورة':'رقم الدفع')+'</th><th>المبلغ</th><th>ملاحظة</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><th>الإجمالي</th><th>'+fmt(x.sum)+'</th><th></th></tr></tfoot></table></div>',[['إغلاق'],['فتح الحساب','',function(){selAcc(id);from=to='';tab='st';editId=null;render()}]],1)}
-var FMK='pharmacy-mode-v1',CK='pharmacy-chart-v1',fullMode=false,chartMode='debt';
+var FMK='triallic-mode-v1',CK='triallic-chart-v1',fullMode=false,chartMode='debt';
 try{fullMode=localStorage.getItem(FMK)==='f';if(localStorage.getItem(CK)==='months')chartMode='months'}catch(e){}
 var TIP_AR='فواتير كل أسبوع (من الجمعة للخميس) ميعاد دفعها لحد الجمعة اللي بعدها. اللي عدّى ميعاده ولسه ما اتدفعش هو المتأخرات.',
  TIP_B='اللي عليك للحساب دلوقتي: الفواتير والرصيد السابق ناقص المرتجعات والدفع. لو الرقم بالسالب يبقى ليك عنده.';
@@ -2693,26 +2682,26 @@ document.getElementById('main').onpaste=function(e){
 
 /* ===== automatic backup ===== */
 var bk={mode:'none',dir:null,handle:null,perm:''},bt=null;
-/* backup file names: pharmacy-backup-YYYY-MM-DD-HHMMSS.json (a "-1" suffix only if that second is already taken).
+/* backup file names: triallic-backup-YYYY-MM-DD-HHMMSS.json (a "-1" suffix only if that second is already taken).
    Old day-only names are still recognised so previously written backups stay listed and get pruned. */
-var BKRE=/^pharmacy-backup-(?:before-restore-|daily-)?\d{4}-\d{2}-\d{2}(?:-\d{6}(?:-\d+)?)?\.json$/,
- BK_RECENT_RE=/^pharmacy-backup-\d{4}-\d{2}-\d{2}-\d{6}(?:-\d+)?\.json$/,
- BK_DAILY_RE=/^pharmacy-backup-(?:daily-)?\d{4}-\d{2}-\d{2}\.json$/,
- BK_RESTORE_RE=/^pharmacy-backup-before-restore-\d{4}-\d{2}-\d{2}-\d{6}(?:-\d+)?\.json$/,
+var BKRE=/^triallic-backup-(?:before-restore-|daily-)?\d{4}-\d{2}-\d{2}(?:-\d{6}(?:-\d+)?)?\.json$/,
+ BK_RECENT_RE=/^triallic-backup-\d{4}-\d{2}-\d{2}-\d{6}(?:-\d+)?\.json$/,
+ BK_DAILY_RE=/^triallic-backup-(?:daily-)?\d{4}-\d{2}-\d{2}\.json$/,
+ BK_RESTORE_RE=/^triallic-backup-before-restore-\d{4}-\d{2}-\d{2}-\d{6}(?:-\d+)?\.json$/,
  KEEP_RECENT=10,KEEP_DAILY=30,KEEP_RESTORE=5;
 function bkStamp(){var d=new Date(),p=function(x){return String(x).padStart(2,'0')};return ymdL(d)+'-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())}
-function bkName(){return 'pharmacy-backup-'+bkStamp()+'.json'}
-function bkParts(n){var m=/^pharmacy-backup-(\d{4}-\d{2}-\d{2})(?:-(\d{2})(\d{2})(\d{2}))?(?:-\d+)?\.json$/.exec(String(n||''));return m?{date:m[1],time:m[2]?m[2]+':'+m[3]+':'+m[4]:''}:null}
+function bkName(){return 'triallic-backup-'+bkStamp()+'.json'}
+function bkParts(n){var m=/^triallic-backup-(\d{4}-\d{2}-\d{2})(?:-(\d{2})(\d{2})(\d{2}))?(?:-\d+)?\.json$/.exec(String(n||''));return m?{date:m[1],time:m[2]?m[2]+':'+m[3]+':'+m[4]:''}:null}
 function bkLabel(n){var p=bkParts(n);if(!p)return esc(String(n||''));return D(p.date)+(p.time?' <span class="num" style="color:var(--mute)">'+p.time+'</span>':'')}
 function bkFreeName(){var base=bkName();function step(k){var nm=k?base.replace(/\.json$/,'-'+k+'.json'):base;return bk.handle.getFileHandle(nm).then(function(){return step(k+1)}).catch(function(){return nm})}return step(0)}
-function idb(){return new Promise(function(res,rej){var r=indexedDB.open('pharmacy-bk-trial',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
+function idb(){return new Promise(function(res,rej){var r=indexedDB.open('triallic-bk',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
 function idbGet(k){return idb().then(function(d){return new Promise(function(res,rej){var q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)}})})}
 function idbSet(k,v){return idb().then(function(d){return new Promise(function(res,rej){var tx=d.transaction('kv','readwrite');tx.objectStore('kv').put(v,k);tx.oncomplete=function(){res()};tx.onerror=function(){rej(tx.error)}})})}
 function bkActive(){return bk.mode==='electron'||(bk.mode==='fsa'&&!!bk.handle&&bk.perm==='granted')}
-function bkMark(){try{localStorage.setItem('pharmacy-lastbackup',String(Date.now()))}catch(e){}bkShow();try{renderAlerts()}catch(e){}}
+function bkMark(){try{localStorage.setItem('triallic-lastbackup',String(Date.now()))}catch(e){}bkShow();try{renderAlerts()}catch(e){}}
 function bkShow(){
  var st=document.getElementById('bkStat'),bn=document.getElementById('bkSet');if(!st||!bn)return;
- var ts=0;try{ts=parseInt(localStorage.getItem('pharmacy-lastbackup'),10)||0}catch(e){}
+ var ts=0;try{ts=parseInt(localStorage.getItem('triallic-lastbackup'),10)||0}catch(e){}
  var days=ts?Math.floor((Date.now()-ts)/86400000):null,txt='',btn='';
  if(bk.mode==='electron'){txt='نسخ تلقائي كل يوم في: '+(bk.dir||'');btn='تغيير فولدر النسخ'}
  else if(bk.mode==='fsa'){
@@ -2725,7 +2714,7 @@ function bkShow(){
  st.style.color=(!ts||days>=3)?'var(--red)':'var(--mute)';
  bn.style.display=btn?'block':'none';bn.textContent=btn;
 }
-function bkKey(n){var m=/^pharmacy-backup-(?:before-restore-|daily-)?(\d{4}-\d{2}-\d{2})(?:-(\d{6}))?(?:-(\d+))?\.json$/.exec(String(n||''));return m?(m[1]+'-'+(m[2]||'000000')+'-'+('0000'+(m[3]||0)).slice(-4)):String(n||'')}
+function bkKey(n){var m=/^triallic-backup-(?:before-restore-|daily-)?(\d{4}-\d{2}-\d{2})(?:-(\d{6}))?(?:-(\d+))?\.json$/.exec(String(n||''));return m?(m[1]+'-'+(m[2]||'000000')+'-'+('0000'+(m[3]||0)).slice(-4)):String(n||'')}
 async function bkPrune(){
  try{var names=[];
   for await(var e of bk.handle.values()){if(e.kind==='file'&&BKRE.test(e.name))names.push(e.name)}
@@ -2737,7 +2726,7 @@ async function bkPrune(){
  }catch(e){}
 }
 /* النسخة اليومية: ملف واحد لكل يوم بيتحدث، عشان يوم مزحوم ما يمسحش تاريخ الشهر كله */
-function bkDailyName(){var d=new Date();return 'pharmacy-backup-daily-'+d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)+'.json'}
+function bkDailyName(){var d=new Date();return 'triallic-backup-daily-'+d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)+'.json'}
 function bkWriteDaily(json){
  if(!(bk.mode==='fsa'&&bk.handle&&bk.perm==='granted'))return Promise.resolve(false);
  return bk.handle.getFileHandle(bkDailyName(),{create:true}).then(function(f){return f.createWritable()})
@@ -2750,11 +2739,11 @@ function bkSaveNow(json,kind){
  }
  if(bk.mode==='fsa'&&bk.handle&&bk.perm==='granted'){
   var d=new Date(),st=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)+'-'+('0'+d.getHours()).slice(-2)+('0'+d.getMinutes()).slice(-2)+('0'+d.getSeconds()).slice(-2);
-  var nm=kind==='restore'?('pharmacy-backup-before-restore-'+st+'.json'):('pharmacy-backup-'+st+'.json');
+  var nm=kind==='restore'?('triallic-backup-before-restore-'+st+'.json'):('triallic-backup-'+st+'.json');
   return bk.handle.getFileHandle(nm,{create:true}).then(function(f){return f.createWritable()})
    .then(function(w){return w.write(json).then(function(){return w.close()})}).then(function(){return bkPrune().then(function(){return true})}).catch(function(){return false});
  }
- return idbSet('pharmacy-before-'+kind,json).then(function(){return true}).catch(function(){return false});
+ return idbSet('triallic-before-'+kind,json).then(function(){return true}).catch(function(){return false});
 }
 function autoBackup(){
  if(!db.accounts.length)return;
@@ -2793,7 +2782,7 @@ document.getElementById('bkSet').onclick=function(){
 };
 
 /* ===== login ===== */
-var AK='pharmacy-auth-v1',auth=null,tries=0,lockUntil=0,lockN=0,lockEl=document.getElementById('lock'),LKK='pharmacy-lock-v1';
+var AK='triallic-auth-v1',auth=null,tries=0,lockUntil=0,lockN=0,lockEl=document.getElementById('lock'),LKK='triallic-lock-v1';
 try{var lq=JSON.parse(localStorage.getItem(LKK));if(lq){lockUntil=lq.until||0;lockN=lq.n||0}}catch(e){}
 function lkSave(){try{localStorage.setItem(LKK,JSON.stringify({n:lockN,until:lockUntil}))}catch(e){}}
 function badTry(){if(++tries>=5){tries=0;lockN++;lockUntil=Date.now()+Math.min(30000*Math.pow(2,lockN-1),600000);lkSave()}}
@@ -2807,7 +2796,7 @@ if(auth&&!auth.rev)auth.rev=Date.now();
 function hex(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('')}
 function rnd(n){var a=new Uint8Array(n);crypto.getRandomValues(a);return hex(a)}
 function hashPw(pw,salt){var e=new TextEncoder();return crypto.subtle.importKey('raw',e.encode(pw),'PBKDF2',false,['deriveBits']).then(function(k){return crypto.subtle.deriveBits({name:'PBKDF2',salt:e.encode(salt),iterations:100000,hash:'SHA-256'},k,256)}).then(hex)}
-var ROLE='own',EMP=null,SK='pharmacy-session-v1',UK='pharmacy-lastuser-v1';
+var ROLE='own',EMP=null,SK='triallic-session-v1',UK='triallic-lastuser-v1';
 /* ---- an eye on every password field: shows what was typed, without moving the text ---- */
 function eyeSvg(open){
  return open
@@ -2828,7 +2817,7 @@ function addEyes(root){
  });
 }
 /* ---- «حفظ تسجيل الدخول»: keep the session on this device, or end it when the app closes ---- */
-var KEEP_KEY='pharmacy-keep-v1';
+var KEEP_KEY='triallic-keep-v1';
 function keepOn(){try{return localStorage.getItem(KEEP_KEY)!=='0'}catch(e){return true}}
 function setKeep(v){try{localStorage.setItem(KEEP_KEY,v?'1':'0')}catch(e){}}
 function setSess(){try{var H=ROLE==='emp'&&EMP?EMP:auth;var j=JSON.stringify({u:H.user,h:H.hash});
@@ -2912,7 +2901,7 @@ function deny(){notify('مفيش عندك صلاحية للعملية دي. اط
 function empName(){return EMP?(EMP.name||EMP.user):''}
 /* ---- temporary manager override: the employee stays the employee, only the rights change ---- */
 var ELEV=false,ELEV_UNTIL=0,ELEV_TMR=null,ELEV_TRY=0,ELEV_LOCK=0;
-function elevMin(){try{var v=parseInt(localStorage.getItem('pharmacy-elev-min'),10);if(v>=2&&v<=30)return v}catch(e){}return 5}
+function elevMin(){try{var v=parseInt(localStorage.getItem('triallic-elev-min'),10);if(v>=2&&v<=30)return v}catch(e){}return 5}
 function elevLeft(){var t=Math.max(0,ELEV_UNTIL-Date.now()),s=Math.ceil(t/1000);return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
 function elevPaint(){var l=document.getElementById('elevLeft');if(l)l.textContent=elevLeft()}
 function elevEnd(auto){
@@ -2958,7 +2947,7 @@ function applyPerms(){var b=document.body;['tx','edit','del','acc','delacc'].for
  var c=document.getElementById('usrChip');if(!c)return;if(!auth){c.style.display='none';return}c.style.display='';
  c.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>'+(ROLE==='emp'?esc(empName()):esc(auth&&auth.mname?auth.mname:'مدير الحسابات'))+'</span>';
  c.title=ROLE==='emp'?'الموظف: '+empName()+' — '+permTxt(EMP):'مدير الحسابات: '+auth.user}
-function unlock(){lockEl.style.display='none';document.body.classList.remove('locked');ELEV=false;ELEV_UNTIL=0;if(ELEV_TMR){clearInterval(ELEV_TMR);ELEV_TMR=null};document.body.classList.toggle('isemp',ROLE==='emp');applyPerms();try{if(!localStorage.getItem('pharmacy-tour-v1'))setTimeout(tourStart,700)}catch(e){}if(ROLE==='emp'){var vb=sp.querySelector('[data-st="v"]');if(vb)vb.click();setTimeout(function(){toast('أهلًا '+empName()+' — '+permTxt(EMP))},300)}render();idleReset();setTimeout(newCheck,900);try{syncStartQuiet()}catch(e){}}
+function unlock(){lockEl.style.display='none';document.body.classList.remove('locked');ELEV=false;ELEV_UNTIL=0;if(ELEV_TMR){clearInterval(ELEV_TMR);ELEV_TMR=null};document.body.classList.toggle('isemp',ROLE==='emp');applyPerms();try{if(!localStorage.getItem('triallic-tour-v1'))setTimeout(tourStart,700)}catch(e){}if(ROLE==='emp'){var vb=sp.querySelector('[data-st="v"]');if(vb)vb.click();setTimeout(function(){toast('أهلًا '+empName()+' — '+permTxt(EMP))},300)}render();idleReset();setTimeout(newCheck,900);try{syncStartQuiet()}catch(e){}}
 var PK=null;
 function ini2(s){var w=String(s||'').trim().split(/\s+/)[0]||'';return w.slice(0,2)}
 function userList(){
@@ -3155,7 +3144,7 @@ document.getElementById('mgrNameBtn').onclick=function(){if(ROLE==='emp')return;
  dlg('اسم مدير الحسابات','<label>الاسم اللي يظهر في شاشة الدخول</label><input id="mnN" value="'+esc(auth.mname||'مدير الحسابات')+'"><div style="color:var(--mute);font-size:12.5px;margin-top:6px">لو سيبته «مدير الحسابات» هيظهر كده في قايمة الدخول. لو كتبت اسمك، الاسم يظهر وتحته «مدير الحسابات».</div>',
   [['إلغاء'],['حفظ','',function(){var n=document.getElementById('mnN').value.trim()||'مدير الحسابات';auth.mname=n;saveAuth();applyPerms();lg('اسم مدير الحسابات','',n);toast('تم الحفظ')}]]);
  document.getElementById('mnN').focus()};
-var SDK='pharmacy-noside-v2',sideOff=true;
+var SDK='triallic-noside-v2',sideOff=true;
 try{var sv=localStorage.getItem(SDK);if(sv!==null)sideOff=sv==='1'}catch(e){}
 function applySide(){document.body.classList.toggle('noside',sideOff);var b=document.getElementById('sideBtn');if(b)b.classList.toggle('on',!sideOff)}
 document.getElementById('sideBtn').onclick=function(){sideOff=!sideOff;try{localStorage.setItem(SDK,sideOff?'1':'0')}catch(e){}applySide()};
@@ -3184,7 +3173,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape')alp.style.di
 sb.addEventListener('click',function(){alp.style.display='none'});
 document.getElementById('logout').onclick=function(){sp.style.display='none';askExit(function(){clrSess();showLock('login')})};
 
-var zoom=100,zoomAuto=true,ZK='pharmacy-zoom-v3',PZ=window.pharmacyZoom;
+var zoom=100,zoomAuto=true,ZK='triallic-zoom-v3',PZ=window.pharmacyZoom;
 function autoZoom(){var z=Math.min(window.innerWidth/1440,window.innerHeight/820);z=Math.max(.75,Math.min(1,z));return Math.round(z*20)*5}
 function showZoom(){var v=document.getElementById('zv');if(v)v.textContent=zoom+'%'}
 if(PZ){PZ.get().then(function(r){if(r){zoom=Math.round(r.factor*100);zoomAuto=r.auto;showZoom()}});PZ.onChange(function(d){zoom=Math.round(d.factor*100);zoomAuto=d.auto;showZoom()})}
@@ -3309,7 +3298,7 @@ function homeChart(){var L=[['debt','أكبر 5 مديونيات'],['months','ح
 function chipsHtml(o){var FL=o?[['','الكل'],['bal','عليه رصيد'],['cr','رصيد لصالحي']]:[['','الكل'],['late','متأخر'],['bal','عليه رصيد'],['cr','رصيد لصالحي']];
  return '<div class="fchips np" style="margin-bottom:10px">'+FL.map(function(f){return '<button data-hfl="'+f[0]+'" class="'+(hfl===f[0]?'on':'')+'">'+f[1]+'</button>'}).join('')+'</div>'}
 /* ---- alerts ---- */
-function bkAlert(){if(!db.accounts.length)return null;var ts=0;try{ts=parseInt(localStorage.getItem('pharmacy-lastbackup'),10)||0}catch(e){}var days=ts?Math.floor((Date.now()-ts)/864e5):null;
+function bkAlert(){if(!db.accounts.length)return null;var ts=0;try{ts=parseInt(localStorage.getItem('triallic-lastbackup'),10)||0}catch(e){}var days=ts?Math.floor((Date.now()-ts)/864e5):null;
  if(days===null)return 'لسه ما اتعملتش نسخة احتياطية.';if(days>=3)return 'آخر نسخة احتياطية من '+days+' يوم.';return null}
 function alertData(){var td=today(),lt=[],sn=[],S=db.snooze||{},hid=0;
  sups().forEach(function(a){var g=aging(a),soon=0,mn=99;
@@ -3334,7 +3323,7 @@ function renderAlerts(){var b=document.getElementById('alBtn'),bd=document.getEl
   +(!n?'<div class="alSec g"><div class="alT">لا توجد متأخرات للموردين ولا مواعيد قريبة ✓</div></div>':'')
   +(d.hid?'<div class="alFoot"><span>'+d.hid+' تنبيه ملغي</span>'+(ROLE==='emp'?'':'<button data-snclr="1">رجّعها</button>')+'</div>':'')}
 /* ---- print / pdf / whatsapp / paper ---- */
-var PK='pharmacy-paper-v1',paper='A4';try{paper=localStorage.getItem(PK)||'A4'}catch(e){}
+var PK='triallic-paper-v1',paper='A4';try{paper=localStorage.getItem(PK)||'A4'}catch(e){}
 /* printed report tables: the page box is the limit, so the table never gets wider than the paper and long
    text wraps inside its column instead of pushing the leftmost column (آخر فواتير / الرصيد الحالي) off the edge */
 var PRFIT='html,body{width:100%!important;max-width:100%!important;overflow:visible!important}'
@@ -3416,7 +3405,7 @@ function b64(u){var s='';u.forEach(function(c){s+=String.fromCharCode(c)});retur
 function ub(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})}
 function enc(j,pw){var sa=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));return kdf(pw,sa).then(function(k){return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,new TextEncoder().encode(j))}).then(function(c){return JSON.stringify({enc:1,s:b64(sa),i:b64(iv),d:b64(new Uint8Array(c))})})}
 function dec(o,pw){return kdf(pw,ub(o.s)).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:ub(o.i)},k,ub(o.d))}).then(function(b){return new TextDecoder().decode(b)})}
-document.getElementById('exp').onclick=function(){dlg('حفظ نسخة','<label>كلمة سر لتشفير النسخة (اختياري - سيبها فاضية لو مش عايز تشفير)</label><input id="ep" type="password" autocomplete="new-password">',[['إلغاء'],['حفظ','',function(){var p=document.getElementById('ep').value,j=JSON.stringify(db);(p?enc(j,p):Promise.resolve(j)).then(function(x){dl(x,'application/json','pharmacy-backup-'+today()+'.json');bkMark();lg('حفظ نسخة','',p?'مشفرة':'')})}]])};
+document.getElementById('exp').onclick=function(){dlg('حفظ نسخة','<label>كلمة سر لتشفير النسخة (اختياري - سيبها فاضية لو مش عايز تشفير)</label><input id="ep" type="password" autocomplete="new-password">',[['إلغاء'],['حفظ','',function(){var p=document.getElementById('ep').value,j=JSON.stringify(db);(p?enc(j,p):Promise.resolve(j)).then(function(x){dl(x,'application/json','triallic-backup-'+today()+'.json');bkMark();lg('حفظ نسخة','',p?'مشفرة':'')})}]])};
 document.getElementById('imp').onclick=function(){if(ROLE==='emp')return;document.getElementById('impFile').click()};
 document.getElementById('impFile').onchange=function(e){if(ROLE==='emp')return;var f=e.target.files[0];if(!f)return;var r=new FileReader();
  r.onload=function(){var o;try{o=JSON.parse(r.result)}catch(x){notify('الملف غير صالح');return}
@@ -3433,11 +3422,11 @@ window.addEventListener('keydown',function(e){if(document.body.classList.contain
  else if(c&&k==='s'){e.preventDefault();if(document.getElementById('fAmt'))saveAll()}
  else if(e.altKey&&'123'.indexOf(e.key)>-1&&e.key){var n=document.querySelector('[data-nav="'+({1:'home',2:'day',3:'sum'})[e.key]+'"]');if(n)n.click()}});
 function curTheme(){var t=document.documentElement.getAttribute('data-theme');return t==='dark'||t==='light'?t:(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}
-function setTheme(m){var r=document.documentElement;if(m==='auto'){r.removeAttribute('data-theme');try{localStorage.removeItem('pharmacy-theme')}catch(e){}}else{r.setAttribute('data-theme',m);try{localStorage.setItem('pharmacy-theme',m)}catch(e){}}thSync()}
-function thSync(){var sv=null;try{sv=localStorage.getItem('pharmacy-theme')}catch(e){}var cur=(sv==='light'||sv==='dark')?sv:'auto';document.querySelectorAll('#themeSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.th===cur)})}
+function setTheme(m){var r=document.documentElement;if(m==='auto'){r.removeAttribute('data-theme');try{localStorage.removeItem('triallic-theme')}catch(e){}}else{r.setAttribute('data-theme',m);try{localStorage.setItem('triallic-theme',m)}catch(e){}}thSync()}
+function thSync(){var sv=null;try{sv=localStorage.getItem('triallic-theme')}catch(e){}var cur=(sv==='light'||sv==='dark')?sv:'auto';document.querySelectorAll('#themeSeg button').forEach(function(b){b.classList.toggle('on',b.dataset.th===cur)})}
 document.getElementById('themeSeg').onclick=function(e){var b=e.target.closest('[data-th]');if(b)setTheme(b.dataset.th)};
 /* ===== v3 wiring: paper, exports, idle lock ===== */
-var IK='pharmacy-idle-v1',idleMin=10,idleT=null,idleLast=0;
+var IK='triallic-idle-v1',idleMin=10,idleT=null,idleLast=0;
 try{var iv0=localStorage.getItem(IK);if(iv0!==null)idleMin=parseInt(iv0,10)||0}catch(e){}
 function idleReset(){clearTimeout(idleT);if(!idleMin||!auth||document.body.classList.contains('locked'))return;
  idleT=setTimeout(function(){if(document.body.classList.contains('locked'))return;clrSess();sp.style.display='none';alp.style.display='none';dclose();showLock('login')},idleMin*60000)}
@@ -3447,7 +3436,7 @@ document.getElementById('elevBtn').onclick=function(e){e.stopPropagation();elevA
 document.getElementById('elevOff').onclick=function(e){e.stopPropagation();elevEnd(false)};
 var elv=document.getElementById('elevSel');
 if(elv){elv.value=String(elevMin());if(elv.value!==String(elevMin()))elv.value='5';
- elv.onchange=function(){var v=parseInt(elv.value,10);if(v>=2&&v<=30){try{localStorage.setItem('pharmacy-elev-min',String(v))}catch(e){}toast('مدة دخول المدير: '+v+' دقايق')}}}
+ elv.onchange=function(){var v=parseInt(elv.value,10);if(v>=2&&v<=30){try{localStorage.setItem('triallic-elev-min',String(v))}catch(e){}toast('مدة دخول المدير: '+v+' دقايق')}}}
 var idl=document.getElementById('idleSel');idl.value=String(idleMin);if(idl.value!==String(idleMin))idl.value='10';
 idl.onchange=function(){idleMin=parseInt(idl.value,10)||0;try{localStorage.setItem(IK,String(idleMin))}catch(e){}idleReset()};
 var ppr=document.getElementById('paper');ppr.onchange=function(){paper=ppr.value;try{localStorage.setItem(PK,paper)}catch(e){}applyPaper()};applyPaper();
@@ -3456,9 +3445,9 @@ document.getElementById('expLedgerCsv').onclick=function(){sp.style.display='non
 
 var PALS=[['teal','تيل طبي','#0a7c6e','#12a08e'],['blue','أزرق مؤسسي','#1d5fb8','#2f7de0'],['violet','بنفسجي','#6d3fc4','#8a5ae0'],['green','أخضر طبيعي','#2f7d32','#43a047'],['slate','رمادي فحمي','#3b4a5e','#566a85'],
  ['berry','توتي','#9c1f7a','#c02a97'],['amber','كهرماني','#8a5206','#b06d0d'],['olive','زيتوني','#4f6120','#6a8029']];
-function curPal(){var p='teal';try{p=localStorage.getItem('pharmacy-pal-v1')||'teal'}catch(e){}return PALS.some(function(x){return x[0]===p})?p:'teal'}
+function curPal(){var p='teal';try{p=localStorage.getItem('triallic-pal-v1')||'teal'}catch(e){}return PALS.some(function(x){return x[0]===p})?p:'teal'}
 function palSync(){var c=curPal();document.querySelectorAll('#palG button').forEach(function(b){b.classList.toggle('on',b.dataset.pal===c)})}
-function setPal(k){var r=document.documentElement;if(k==='teal')r.removeAttribute('data-pal');else r.setAttribute('data-pal',k);try{localStorage.setItem('pharmacy-pal-v1',k)}catch(e){}palSync()}
+function setPal(k){var r=document.documentElement;if(k==='teal')r.removeAttribute('data-pal');else r.setAttribute('data-pal',k);try{localStorage.setItem('triallic-pal-v1',k)}catch(e){}palSync()}
 document.getElementById('palG').innerHTML=PALS.map(function(x){return '<button data-pal="'+x[0]+'"><i style="background:linear-gradient(135deg,'+x[2]+','+x[3]+')"></i>'+x[1]+'</button>'}).join('');
 document.getElementById('palG').onclick=function(e){var b=e.target.closest('[data-pal]');if(b){e.stopPropagation();setPal(b.dataset.pal)}};
 palSync();
@@ -3527,11 +3516,11 @@ document.addEventListener('click',function(e){document.querySelectorAll('.dd.ope
 document.addEventListener('keydown',function(e){if(e.key!=='Escape')return;document.querySelectorAll('.dd.open').forEach(function(d){menuSet(d,false);d.querySelector('[data-ddt]').focus({preventScroll:true})})});
 sp.addEventListener('click',function(e){var b=e.target.closest('[data-st]');if(!b)return;sp.querySelectorAll('[data-st]').forEach(function(x){x.classList.toggle('on',x===b)});sp.querySelectorAll('.spg').forEach(function(q){q.classList.toggle('on',q.dataset.sp===b.dataset.st)})});
 
-function bkDays(){var ts=0;try{ts=parseInt(localStorage.getItem('pharmacy-lastbackup'),10)||0}catch(e){}return ts?Math.floor((Date.now()-ts)/864e5):-1}
+function bkDays(){var ts=0;try{ts=parseInt(localStorage.getItem('triallic-lastbackup'),10)||0}catch(e){}return ts?Math.floor((Date.now()-ts)/864e5):-1}
 function needBk(){var d=bkDays();return db.accounts.length>0&&(d<0||d>=3)}
 function bkNow(done){var json=JSON.stringify(db),fin=function(){bkMark();lg('حفظ نسخة','','قبل الخروج');save();flushSave();done()};
  if(window.pharmacyBackup){window.pharmacyBackup.save(json).then(function(r){if(r&&r.ok)fin();else notify('تعذر حفظ النسخة. جرّب من الإعدادات ← النسخ الاحتياطي')}).catch(function(){notify('تعذر حفظ النسخة. جرّب من الإعدادات ← النسخ الاحتياطي')})}
- else{dl(json,'application/json','pharmacy-backup-'+today()+'.json');setTimeout(fin,400)}}
+ else{dl(json,'application/json','triallic-backup-'+today()+'.json');setTimeout(fin,400)}}
 function askExit(go){
  if(!window.pharmacyBackup){ask('تسجيل الخروج من البرنامج؟',go,'خروج','sec');return}
  if(!needBk()){go();return}var d=bkDays();
@@ -3583,8 +3572,8 @@ function editAcc(){var a=acc();if(!a)return;if(!can('acc')){deny();return}var ki
 
 var tourI=0,tourL=[],tourEl=document.createElement('div');tourEl.id='tour';tourEl.className='np';document.documentElement.appendChild(tourEl);
 function tourStart(){if(document.body.classList.contains('locked'))return;dclose();sp.style.display='none';alp.style.display='none';
- if(db.sel||(htab!=='co'&&htab!=='ot')){db.sel=null;editId=null;htab='co'}render();tourGo(TOUR,'pharmacy-tour-v1')}
-var tourKey='pharmacy-tour-v1';function tourGo(L,k){tourKey=k;tourL=L.filter(function(t){if(t[3])return true;var e=document.querySelector(t[0]);return e&&e.getClientRects().length});tourI=0;if(tourL.length)tourShow()}
+ if(db.sel||(htab!=='co'&&htab!=='ot')){db.sel=null;editId=null;htab='co'}render();tourGo(TOUR,'triallic-tour-v1')}
+var tourKey='triallic-tour-v1';function tourGo(L,k){tourKey=k;tourL=L.filter(function(t){if(t[3])return true;var e=document.querySelector(t[0]);return e&&e.getClientRects().length});tourI=0;if(tourL.length)tourShow()}
 function tourEnd(){tourEl.style.display='none';tourEl.innerHTML='';try{localStorage.setItem(tourKey,'1')}catch(e){}}
 function tourShow(){var t=tourL[tourI];if(!t){tourEnd();return}if(t[3]){try{t[3]()}catch(e){}}var el=document.querySelector(t[0]);if(!el){tourI++;tourShow();return}
  el.scrollIntoView({block:'nearest'});var r=el.getBoundingClientRect(),p=6,last=tourI===tourL.length-1;
@@ -3678,7 +3667,7 @@ function showNew(){
     +'<ul class="newl">'+x.items.map(function(t){return '<li>'+t+'</li>'}).join('')+'</ul>';
  });
  dlg('قائمة إيه الجديد',h,[['تمام','']]);}
-function newCheck(){try{var k='pharmacy-seen-ver';if(localStorage.getItem(k)===APPV)return;localStorage.setItem(k,APPV);if(!localStorage.getItem('pharmacy-tour-v1'))return;if(dlgEl.style.display!=='flex')showNew()}catch(e){}}
+function newCheck(){try{var k='triallic-seen-ver';if(localStorage.getItem(k)===APPV)return;localStorage.setItem(k,APPV);if(!localStorage.getItem('triallic-tour-v1'))return;if(dlgEl.style.display!=='flex')showNew()}catch(e){}}
 
 function guideHtml(){var G=[
  ['البداية','من القائمة الرئيسية اضغط «+ مورد جديد»، واكتب اسم المورد. لو عليك له فلوس من قبل، اكتبها كرصيد سابق واختار «عليّا له». حسابات تحت التصريف والمستلزمات ضيفها كـ «حساب أخرى».'],
@@ -3693,7 +3682,7 @@ function guideHtml(){var G=[
  ['الطباعة والواتساب','اضغط «حفظ PDF» في القائمة أو الحساب لحفظ الصفحة مباشرةً. من السهم جنبه اختار «طباعة» على طابعة، أو استخدم خيارات التصدير الموجودة. جوه حساب المورد تقدر تنسخ الكشف أو تبعته واتساب لو رقم التليفون متسجل.'],
  ['النسخ الاحتياطي','البرنامج بيعمل نسخة كل يوم لوحده. من الإعدادات ← النسخ الاحتياطي تقدر تحفظ نسخة بإيدك، أو ترجّع نسخة قديمة.'],
  ['الموظفين والصلاحيات','من الإعدادات ← الأمان ← الموظفين والصلاحيات تضيف أكتر من موظف، لكل واحد اسم وكلمة سر. الموظف الأساسي بيشوف بس من غير أي تعديل، وتقدر تدّي كل واحد صلاحيات معينة (تسجيل حركات، تعديل، حذف، إضافة موردين، حذف حسابات). اسم الموظف بيظهر فوق في الشاشة.'],
- ['البيانات وصلاحية Google','البيانات بتتخزن على الجهاز، وفي ملف واحد اسمه pharmacy-data.json جوه مجلد «حسابات الصيدلية» في Google Drive بتاعك — مفيش سيرفر تاني للبرنامج. النسخ الاحتياطية على الجهاز في مجلد PharmacyBackups جوه Documents: آخر 10 نسخ لحظية، ونسخة لكل يوم بتفضل 30 يوم، و5 نسخ بتتحفظ قبل أي استرجاع. كلمة سر المدير بتفضل على الجهاز اللي غيرتها عليه ومش بتترفع على Drive. البرنامج بيستخدم صلاحية واحدة بس: drive.file — بيشوف ويعدّل الملفات اللي هو نفسه عملها بس، ومابيشوفش أي ملف تاني في Drive، ومابيقراش البريد ولا جهات الاتصال ولا التقويم، ومابيبعتش بياناتك لأي حد، ومفيش إعلانات ولا تتبع.'],
+ ['البيانات وصلاحية Google','البيانات بتتخزن على الجهاز، وفي ملف واحد اسمه triallic-data.json جوه مجلد «حسابات الصيدلية» في Google Drive بتاعك — مفيش سيرفر تاني للبرنامج. النسخ الاحتياطية على الجهاز في مجلد PharmacyBackups جوه Documents: آخر 10 نسخ لحظية، ونسخة لكل يوم بتفضل 30 يوم، و5 نسخ بتتحفظ قبل أي استرجاع. كلمة سر المدير بتفضل على الجهاز اللي غيرتها عليه ومش بتترفع على Drive. البرنامج بيستخدم صلاحية واحدة بس: drive.file — بيشوف ويعدّل الملفات اللي هو نفسه عملها بس، ومابيشوفش أي ملف تاني في Drive، ومابيقراش البريد ولا جهات الاتصال ولا التقويم، ومابيبعتش بياناتك لأي حد، ومفيش إعلانات ولا تتبع.'],
  ['إقفال السنة','في أول السنة، من الإعدادات ← البيانات ← إقفال سنة. البرنامج بيرحّل رصيد كل حساب، وبينقل حركات السنة القديمة للأرشيف، وتقدر تشوفها في أي وقت من «أرشيف السنين».']];
  return '<div class="card guide"><div class="np" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px"><h1 style="margin:0">دليل استخدام البرنامج</h1><div style="display:flex;gap:8px"><button class="sec" data-home="1">رجوع</button>'+printMenu('pagePrint')+'</div></div><h1 class="pr">دليل استخدام برنامج حسابات الصيدلية</h1>'+G.map(function(g,i){return '<section><h2><span class="num">'+(i+1)+'</span>. '+g[0]+'</h2><p>'+g[1]+'</p></section>'}).join('')+'</div>'}
 
@@ -3774,7 +3763,7 @@ document.getElementById('logoX').onclick=function(){delete db.logo;save();brandU
 document.getElementById('logoF').onchange=function(e){var f=e.target.files[0];e.target.value='';if(!f)return;var rd=new FileReader();rd.onload=function(){var im=new Image();im.onload=function(){var k=Math.min(1,360/im.width,140/im.height),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);db.logo=c.toDataURL('image/png');save();brandUpd();toast('اتحفظ اللوجو')};im.onerror=function(){notify('الصورة دي مش مدعومة')};im.src=rd.result};rd.readAsDataURL(f)};
 
 /* year closing + archive */
-function bkSnap(cb){var json=JSON.stringify(db);if(window.pharmacyBackup){window.pharmacyBackup.save(json).then(function(r){if(r&&r.ok){bkMark();cb()}else notify('تعذر حفظ نسخة احتياطية، الإقفال اتلغى')}).catch(function(){notify('تعذر حفظ نسخة احتياطية، الإقفال اتلغى')})}else{dl(json,'application/json','pharmacy-backup-before-close-'+today()+'.json');bkMark();setTimeout(cb,400)}}
+function bkSnap(cb){var json=JSON.stringify(db);if(window.pharmacyBackup){window.pharmacyBackup.save(json).then(function(r){if(r&&r.ok){bkMark();cb()}else notify('تعذر حفظ نسخة احتياطية، الإقفال اتلغى')}).catch(function(){notify('تعذر حفظ نسخة احتياطية، الإقفال اتلغى')})}else{dl(json,'application/json','triallic-backup-before-close-'+today()+'.json');bkMark();setTimeout(cb,400)}}
 function closeYear(y,dry){var D0=y+'-12-31',rec={year:y,end:D0,ts:Date.now(),accs:[]},cnt=0;
  db.accounts.forEach(function(a){var keep={};if(!isO(a))aging(a).weeks.forEach(function(w){if(!w.open&&w.due>D0&&w.start<=D0)w.rows.forEach(function(r){if(r.t.date<=D0)keep[r.t.id]=1})});
   var arch=[],rest=[],B=0;a.tx.forEach(function(t){if(t.date<=D0&&!keep[t.id]){arch.push(t);B+=sign(t)}else rest.push(t)});if(!arch.length)return;cnt+=arch.length;if(dry)return;B=r2(B);
@@ -3800,8 +3789,8 @@ if(!PZ)applyZoom();
 /* warn when the data was opened from an older copy (tmp / bak / browser mirror) */
 function showLoadBanner(){
  var msg='';
- if(_src==='tmp')msg='البيانات اتفتحت من النسخة المؤقتة <span class="fn">pharmacy-data.json.tmp</span> لأن ملف البيانات الأساسي كان مش موجود أو مش مقروء. راجع الأرقام قبل ما تدخل أي حاجة.';
- else if(_src==='bak')msg='البيانات اتفتحت من النسخة الاحتياطية القديمة <span class="fn">pharmacy-data.json.bak</span> لأن ملف البيانات الأساسي كان مش موجود أو مش مقروء. راجع الأرقام قبل ما تدخل أي حاجة.';
+ if(_src==='tmp')msg='البيانات اتفتحت من النسخة المؤقتة <span class="fn">triallic-data.json.tmp</span> لأن ملف البيانات الأساسي كان مش موجود أو مش مقروء. راجع الأرقام قبل ما تدخل أي حاجة.';
+ else if(_src==='bak')msg='البيانات اتفتحت من النسخة الاحتياطية القديمة <span class="fn">triallic-data.json.bak</span> لأن ملف البيانات الأساسي كان مش موجود أو مش مقروء. راجع الأرقام قبل ما تدخل أي حاجة.';
  else if(_src==='empty'&&_mirror)msg='مفيش ملف بيانات على الجهاز، فالبرنامج فتح نسخة المتصفح القديمة. راجع الأرقام قبل ما تدخل أي حاجة.';
  if(_corrupt)msg+=(msg?' ':'')+'الملف القديم كان تالف واتحفظ باسم <span class="fn">'+esc(_corrupt)+'</span> عشان تراجعه.';
  if(!msg)return;
@@ -3819,7 +3808,7 @@ function showLoadBanner(){
    على الكمبيوتر: تسجيل الدخول وملفات التوكن وطلبات Graph كلها في main.js، والصفحة مابتشوفش أي توكن.
    على الويب: PKCE من الصفحة نفسها والتوكن في المتصفح.
    المزامنة اختيارية: لو مفيش اتصال أو الزرار مقفول، البرنامج بيشتغل زي ما هو بالظبط. */
-var SYNC_ON_KEY='pharmacy-sync-on',SYNC_STATE_KEY='pharmacy-sync-state',SYNC_DEV_KEY='pharmacy-sync-dev';
+var SYNC_ON_KEY='triallic-sync-on',SYNC_STATE_KEY='triallic-sync-state',SYNC_DEV_KEY='triallic-sync-dev';
 var syncCfg=(window.PHARMACY_SYNC_CONFIG||{}),syncBridge=window.pharmacySync||null;
 var syncGoogle=(syncCfg.provider==='google'),syncLabel=syncGoogle?'Google Drive':'OneDrive';
 var syncEngine=null,syncAuth=null,syncStatus={phase:'off'},syncAccount=null,syncAnnounced='';
@@ -3880,7 +3869,7 @@ function syncBuild(){
   drive:(syncCfg.provider==='google')
    ?new S.GoogleDrive({request:request,folderName:syncCfg.folderName||'حسابات الصيدلية'})
    :new S.Drive({request:request}),
-  name:syncCfg.dataFile||'pharmacy-data.json',
+  name:syncCfg.dataFile||'triallic-data.json',
   deviceId:syncDeviceId(),
   getText:syncSerialize,
   applyText:syncApplyRemote,
@@ -3892,9 +3881,9 @@ function syncBuild(){
   onStatus:function(st){syncStatus=st;if(st.conflict&&st.conflict.name)syncRememberConflict(st.conflict);syncAnnounce(st);syRender()}
  });
  return syncEngine}
-function syncLastConflict(){try{return JSON.parse(localStorage.getItem('pharmacy-sync-conflict')||'null')}catch(e){return null}}
+function syncLastConflict(){try{return JSON.parse(localStorage.getItem('triallic-sync-conflict')||'null')}catch(e){return null}}
 /* سطر آخر تعارض بيتخفي بزرار، ومخزون باسم ملف التعارض نفسه: تعارض جديد بيظهر من تاني */
-var SYNC_HIDE_KEY='pharmacy-conflict-hidden';
+var SYNC_HIDE_KEY='triallic-conflict-hidden';
 function syncHiddenConflict(){try{return localStorage.getItem(SYNC_HIDE_KEY)||''}catch(e){return ''}}
 function syncHideConflict(n){try{localStorage.setItem(SYNC_HIDE_KEY,String(n||''))}catch(e){}}
 function syncConflictShown(){var c=syncStatus&&syncStatus.conflict;return !!(c&&c.name&&c.unique===true&&syncHiddenConflict()!==c.name)}
@@ -3913,7 +3902,7 @@ function syncSettle(m,keep){var c=syncStatus&&syncStatus.conflict,segs=m&&m.segs
  if(keep){delUnmark(rid);if(!has&&p&&m.row){p.arr.push(m.row);if(p.k==='tx')p.arr.sort(function(x,y){return (x.ts||0)-(y.ts||0)})}}
  if(!keep){delMark(rid);if(has&&p){for(var i=p.arr.length-1;i>=0;i--)if(String(p.arr[i].id)===String(rid))p.arr.splice(i,1)}}
  if(c&&c.name)syncHideConflict(c.name);save();render();syRender()}
-function syncRememberConflict(c){try{localStorage.setItem('pharmacy-sync-conflict',JSON.stringify(c))}catch(e){}}
+function syncRememberConflict(c){try{localStorage.setItem('triallic-sync-conflict',JSON.stringify(c))}catch(e){}}
 function syncAccountNow(){
  if(syncBridge&&syncBridge.status)return syncBridge.status().then(function(r){return (r&&r.connected&&r.account)||null}).catch(function(){return null});
  if(!syncIsConfigured())return Promise.resolve(null);
@@ -3922,7 +3911,7 @@ function syncAccountNow(){
 /* على الموبايل مفيش نافذة من غير لمسة: لو التوكن منتهي، بنفضل متصلين وبنستنى أول لمسة،
    وبعدها التجديد بيحصل صامت. لو التوكن لسه صالح، بنزامن على طول زي الكمبيوتر. */
 function syncTokenFresh(){
- try{var t=JSON.parse(localStorage.getItem('pharmacy-sync-tokens')||'null');return !!(t&&t.expires_at&&t.expires_at>Date.now())}catch(e){return false}
+ try{var t=JSON.parse(localStorage.getItem('triallic-sync-tokens')||'null');return !!(t&&t.expires_at&&t.expires_at>Date.now())}catch(e){return false}
 }
 function syncStartQuiet(){
  if(!syncIsConfigured()||!syncIsOn()){syRender();return Promise.resolve(false)}
