@@ -2388,7 +2388,11 @@ function setSess(){try{var H=ROLE==='emp'&&EMP?EMP:auth;localStorage.setItem(SK,
 function clrSess(){try{localStorage.removeItem(SK)}catch(e){}}
 function sessOk(){try{var q=JSON.parse(localStorage.getItem(SK));if(!auth||!q)return false;if(q.u===auth.user&&q.h===auth.hash){ROLE='own';EMP=null;return true}var em=(auth.emps||[]).find(function(x){return x.user===q.u&&x.hash===q.h});if(em){ROLE='emp';EMP=em;return true}return false}catch(e){return false}}
 function lastUser(){try{return localStorage.getItem(UK)||''}catch(e){return ''}}
-function saveAuth(){try{auth.rev=Date.now();localStorage.setItem(AK,JSON.stringify(auth))}catch(e){}setSess();try{usersPush(true)}catch(e){}}
+function saveAuth(){try{
+  auth.rev=Date.now();
+  if(!auth.gemail){var ga=(syncAccount&&syncAccount.email)||'';if(ga)auth.gemail=String(ga).toLowerCase()}
+  localStorage.setItem(AK,JSON.stringify(auth))
+ }catch(e){}setSess();try{usersPush(true)}catch(e){}}
 /* ---- users ride in the data file, so every device shows the same people ---- */
 function usersSnap(){
  var a=auth||{};
@@ -2523,7 +2527,7 @@ function renderPick(){
 }
 function renderPw(){
  var u=userList().filter(function(x){return x.k===PK})[0];if(!u){PK=null;return renderPick()}
- lockEl.innerHTML='<div class="card box"><h1>حسابات الصيدلية</h1><div class="pwho"><span class="uav'+(u.mgr?' mgr':'')+'">'+esc(u.ini)+'</span><span class="utx"><b>'+esc(u.name)+'</b><small>'+esc(u.role)+'</small></span></div><label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password"><div class="err" id="lerr"></div><div class="row"><button id="lgo" style="flex:1">دخول</button><button class="sec" id="lbk" style="flex:0 0 auto">رجوع</button></div>'+((u.mgr&&auth&&(+auth.pwOtherRev>+auth.pwRev))?'<div style="color:var(--mute);font-size:12.5px;margin:-4px 0 10px;line-height:1.7">كلمة السر اتغيرت على جهاز تاني. لو مش فاكراها، اضغط الزرار اللي تحت.</div>':'')+(u.mgr&&auth?'<button class="sec ulink" id="lrec">نسيت كلمة السر؟ اعمل كلمة سر جديدة</button>':'')+'</div>';
+ lockEl.innerHTML='<div class="card box"><h1>حسابات الصيدلية</h1><div class="pwho"><span class="uav'+(u.mgr?' mgr':'')+'">'+esc(u.ini)+'</span><span class="utx"><b>'+esc(u.name)+'</b><small>'+esc(u.role)+'</small></span></div><label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password"><div class="err" id="lerr"></div><div class="row"><button id="lgo" style="flex:1">دخول</button><button class="sec" id="lbk" style="flex:0 0 auto">رجوع</button></div>'+((u.mgr&&auth&&(+auth.pwOtherRev>+auth.pwRev))?'<div style="color:var(--mute);font-size:12.5px;margin:-4px 0 10px;line-height:1.7">كلمة السر اتغيرت على جهاز تاني. لو مش فاكراها، اضغط الزرار اللي تحت.</div>':'')+(u.mgr&&auth?'<button class="sec ulink" id="lrec">نسيت كلمة السر؟</button>':'')+'</div>';
  lockEl.dataset.mode='pw';lockEl.style.display='flex';document.body.classList.add('locked');
  var f=document.getElementById('lp');if(f)f.focus();
 }
@@ -2567,11 +2571,37 @@ function credRepair(){
   return found.length;
  });
 }
-function credReset(){
+/* ---- recovery through the Google account the sync is authorised with ----
+   The sign-in forces the Google password (prompt=login), so a machine that is already
+   signed in is not enough. The account that comes back must be the recorded one. */
+function googleRecover(){
+ var br=window.pharmacySync;
+ if(!br||!br.reauth){notify('الاستعادة بحساب جوجل متاحة في نسخة الكمبيوتر. هنا استخدم كود الاستعادة.');return}
+ dlg('استعادة بحساب جوجل',
+  '<p style="line-height:1.9;margin:0 0 10px">هيفتح المتصفح وتسجّل دخول بحساب جوجل اللي المزامنة شغالة عليه، وتكتب كلمة سر جوجل نفسها. بعدها تحدد كلمة سر جديدة للبرنامج.</p>',
+  [['إلغاء'],['افتح جوجل','',function(){
+    dclose();
+    br.reauth().then(function(r){
+      if(!r||!r.ok){notify('تعذر تسجيل الدخول بجوجل');return}
+      var email=String((r.account&&r.account.email)||'').toLowerCase();
+      if(!email){notify('مش قادر أقرأ حساب جوجل');return}
+      var want=String((auth&&auth.gemail)||'').toLowerCase();
+      if(!want){var cur=String((syncAccount&&syncAccount.email)||'').toLowerCase();want=cur}
+      if(want&&email!==want){notify('الحساب اللي دخلت بيه مش حساب الاستعادة.');return}
+      auth=auth||{};
+      auth.gemail=email;
+      try{localStorage.setItem(AK,JSON.stringify(auth))}catch(e){}
+      try{lg('استعادة بكلمة سر جوجل','',email)}catch(e){}
+      credReset(true);
+    }).catch(function(){notify('تعذر تسجيل الدخول بجوجل')});
+    return false;
+  }]]);
+}
+function credReset(viaGoogle){
  dlg('كلمة سر جديدة لمدير الحسابات',
   '<p style="line-height:1.9;margin:0 0 10px">اكتب كلمة سر جديدة. حساباتك وفواتيرك ومخزونك مش هتتلمس - الحكاية كلها في قفل البرنامج.</p>'+
   '<label>كلمة السر الجديدة</label><input id="rsP" type="password" autocomplete="new-password"><label>تأكيد كلمة السر</label><input id="rsP2" type="password" autocomplete="new-password"><div id="rsErr" style="color:var(--red);font-size:13px;min-height:20px"></div>',
-  [['إلغاء'],['عندي كود استعادة','sec',function(){dclose();showLock('recover')}],['حفظ','',function(){
+  [['إلغاء'],['حفظ','',function(){
     var p=document.getElementById('rsP').value,p2=document.getElementById('rsP2').value,er=document.getElementById('rsErr');
     if(p.length<4){er.textContent='كلمة السر 4 حروف على الأقل';return false}
     if(p!==p2){er.textContent='كلمة السر غير متطابقة';return false}
@@ -2617,6 +2647,7 @@ function showLock(mode){
  h+='<div class="err" id="lerr"></div><div class="row"><button id="lgo" style="flex:1">'+(mode==='uname'?'دخول':'حفظ')+'</button>';
  if(mode==='uname'&&auth)h+='<button class="sec" id="lrec">نسيت كلمة السر؟</button>';
  if(mode==='uname')h+='<button class="sec" id="lbk">رجوع للقائمة</button>';
+ if(mode==='recover')h+='<button class="sec" id="lgrec">مش معايا الكود - استعادة بحساب جوجل</button>';
  if(mode==='recover')h+='<button class="sec" id="lbk">رجوع</button>';
  if(mode==='change')h+='<button class="sec" id="lcan">إلغاء</button>';
  lockEl.innerHTML=h+'</div></div>';lockEl.dataset.mode=mode;lockEl.style.display='flex';document.body.classList.add('locked');
@@ -2661,7 +2692,7 @@ function submitLock(){
  if(mode==='change')pre=hashPw(v('o'),auth.salt).then(function(h){if(h!==auth.hash)throw 'old'});
  else if(mode==='recover')pre=hashPw(v('c').replace(/[\s-]/g,'').toUpperCase(),auth.rs).then(function(h){if(h!==auth.rh)throw 'code'});
  else{rc=rnd(5).toUpperCase();var rs=rnd(16);pre=hashPw(rc,rs).then(function(h){auth={rs:rs,rh:h}})}
- pre.then(function(){var salt=rnd(16);return hashPw(p,salt).then(function(h){auth.user=u;auth.salt=salt;auth.hash=h;saveAuth()})})
+ pre.then(function(){var salt=rnd(16);return hashPw(p,salt).then(function(h){auth.user=u;auth.salt=salt;auth.hash=h;auth.pwRev=Date.now();saveAuth()})})
  .then(function(){if(rc)lockEl.innerHTML='<div class="card box"><h1>تم إنشاء الحساب</h1><p>احتفظ بكود الاستعادة ده في مكان آمن (اكتبه أو صوّره). هتحتاجه لو نسيت كلمة السر:</p><h1 class="en" style="text-align:center;letter-spacing:2px">'+rc.slice(0,5)+'-'+rc.slice(5)+'</h1><button id="lok" style="width:100%">تم، دخول البرنامج</button></div>';else unlock()})
  .catch(function(x){if(x==='old'||x==='code')badTry();err(x==='old'?'كلمة السر الحالية غلط':x==='code'?'كود الاستعادة غلط':'تعذر الحفظ')});
 }
@@ -2671,7 +2702,8 @@ lockEl.onclick=function(e){
  var i=e.target.id;
  if(i==='lgo')submitLock();
  else if(i==='lusef')showLock('uname');
- else if(i==='lrec'){tries=0;lockUntil=0;lockN=0;lkSave();credRepair().then(function(){credReset()}).catch(function(){credReset()})}
+ else if(i==='lrec'){tries=0;lockUntil=0;lockN=0;lkSave();showLock('recover')}
+ else if(i==='lgrec'){googleRecover()}
  else if(i==='lbk'){if(lockEl.dataset.mode==='change')showLock('login');else{PK=null;renderPick()}}
  else if(i==='lcan'||i==='lok')unlock()};
 lockEl.onkeydown=function(e){
@@ -3104,7 +3136,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='7.0.2',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='7.0.3',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -3153,6 +3185,10 @@ function showHelp(){dlg('المساعدة','<div class="hlist"><button class="se
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'7.0.3',items:[
+  'زرار «اعمل كلمة سر جديدة» اللي كان مفتوح على شاشة الدخول اتقفل خلاص.',
+  'الاستعادة بقت بكود الاستعادة اللي معاك، أو بحساب جوجل - وبيسألك كلمة سر جوجل نفسها، مش بيمشي على الجلسة المفتوحة.',
+  'حساب جوجل لازم يكون نفس الحساب اللي المزامنة شغالة عليه، فحد تاني على نفس الجهاز مش يقدر ياخد حساب المدير.']},
  {v:'7.0.2',items:[
   'لو نسيت كلمة سر مدير الحسابات: من شاشة الدخول فيه زرار «نسيت كلمة السر؟ اعمل كلمة سر جديدة». تكتب كلمة سر جديدة مرتين وتدخل على طول - من غير كلمة السر القديمة ومن غير كود الاستعادة، وحساباتك وفواتيرك ومخزونك زي ما هي.',
   'بعد ما تعمل كلمة سر جديدة، البرنامج بيعرض كود استعادة جديد تحفظه.',
