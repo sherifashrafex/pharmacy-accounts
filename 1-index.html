@@ -754,8 +754,8 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
  <link rel="apple-touch-icon" href="apple-touch-icon.png">
- <meta name="version" content="3.0.5">
- <script>window.PHARMACY_BUILD_VERSION='3.0.5';</script>
+ <meta name="version" content="4.0.0">
+ <script>window.PHARMACY_BUILD_VERSION='4.0.0';</script>
 </head>
 <body class="locked">
 <div id="lock" style="display:none"></div>
@@ -837,33 +837,46 @@ body.has-banner .topbar{top:var(--bkH,52px)}
 /* إعدادات مزامنة OneDrive — ملف واحد بيقراه البرنامج على الكمبيوتر (main.js) وعلى الموبايل (index.html).
    عشان معرّف التطبيق وعناوين الرجوع ما يختلفوش بين النسختين.
    مفيش أي سر هنا: التطبيق public client وبيستخدم PKCE، ومفيش client secret في البرنامج. */
-(function (root, factory) {
-  var cfg = factory();
-  if (typeof module === 'object' && module.exports) module.exports = cfg;
-  else root.PHARMACY_SYNC_CONFIG = cfg;
-})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  'use strict';
-  return {
-    // 'google' = Google Drive بمجلد خاص بالبرنامج، 'microsoft' = مجلد التطبيق في OneDrive.
-    provider: 'google',
-    // Client id من Google Cloud (نوع OAuth client: Web application).
-    clientId: '126625065062-ealcaglovcj7p2rrs7r4fc2qn7a2sei6.apps.googleusercontent.com',
-    // نفس المشروع، بس نوع تاني: Desktop client للكمبيوتر (loopback). سرّه في sync-secret.js.
-    clientIdDesktop: '126625065062-4ahk6u06541la29cqr1umvuohenm2nvk.apps.googleusercontent.com',
-    // drive.file: البرنامج بيشوف بس الملفات اللي عملها بنفسه. مفيش صلاحية على باقي الملفات.
-    scopes: 'openid email https://www.googleapis.com/auth/drive.file',
-    // نسخة الويب / PWA: لازم يكون مسجل في Authorized redirect URIs.
-    webRedirect: 'https://sherifashrafex.github.io/pharmacy-accounts/',
-    // نسخة الكمبيوتر: loopback. البورتات دي لازم تكون مسجلة كـ redirect URIs كمان.
-    loopbackPorts: [47821, 47822],
-    // اسم ملف البيانات جوه مجلد البرنامج في Drive.
-    dataFile: 'pharmacy-data.json',
-    folderName: 'حسابات الصيدلية'
-  };
-});
+/* =====================================================================================
+   حسابات الصيدلية — OneDrive sync engine (v6)
 
-</script>
-<script>
+   Shared by both builds:
+     * Electron (index.html in a BrowserWindow) -> Graph calls go through preload/main
+     * browser / PWA (GitHub Pages)             -> Graph calls go straight to fetch()
+
+   Nothing here touches the DOM or Electron: the document, the token source and the
+   transport are injected, so the same file runs under Node for the tests.
+
+   Rules the engine keeps:
+     * one file in the app folder: /me/drive/special/approot:/pharmacy-data.json
+     * every write carries If-Match with the eTag we last saw, so a write that would
+       land on top of someone else's write is refused by the service (412)
+     * on a conflict BOTH copies survive: the remote copy is saved as a dated
+       conflict file next to the data, then this device's copy is written as the
+       live file. The UI is told which copy was kept.
+     * offline: the app keeps working from its local copy; the push is retried with
+       backoff and as soon as the browser reports it is online again.
+   ===================================================================================== */
+/* =====================================================================================
+   حسابات الصيدلية — OneDrive sync engine (v6)
+
+   Shared by both builds:
+     * Electron (index.html in a BrowserWindow) -> Graph calls go through preload/main
+     * browser / PWA (GitHub Pages)             -> Graph calls go straight to fetch()
+
+   Nothing here touches the DOM or Electron: the document, the token source and the
+   transport are injected, so the same file runs under Node for the tests.
+
+   Rules the engine keeps:
+     * one file in the app folder: /me/drive/special/approot:/pharmacy-data.json
+     * every write carries If-Match with the eTag we last saw, so a write that would
+       land on top of someone else's write is refused by the service (412)
+     * on a conflict BOTH copies survive: the remote copy is saved as a dated
+       conflict file next to the data, then this device's copy is written as the
+       live file. The UI is told which copy was kept.
+     * offline: the app keeps working from its local copy; the push is retried with
+       backoff and as soon as the browser reports it is online again.
+   ===================================================================================== */
 /* =====================================================================================
    حسابات الصيدلية — OneDrive sync engine (v6)
 
@@ -990,8 +1003,18 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     var out = {}, list = isPlain(doc) && Array.isArray(doc.del) ? doc.del : [];
     for (var i = 0; i < list.length; i++) {
       var x = list[i];
-      if (typeof x === 'string' && x) out[x] = 1;
-      else if (isPlain(x) && x.id != null) out[String(x.id)] = 1;
+      if (typeof x === 'string' && x) out[x] = 0;
+      else if (isPlain(x) && x.id != null) out[String(x.id)] = +x.ts || 0;
+    }
+    // the trash entry for a deleted row carries the moment it was deleted
+    var tr = isPlain(doc) && Array.isArray(doc.trash) ? doc.trash : [];
+    for (var j = 0; j < tr.length; j++) {
+      var k = trashKey(tr[j]);
+      if (!k) continue;
+      var id = k.slice(1);
+      if (!hasOwn(out, id)) continue;
+      var ts = +tr[j].ts || 0;
+      if (ts > out[id]) out[id] = ts;
     }
     return out;
   }
@@ -1027,6 +1050,188 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   }
   function rowId(x) { return isPlain(x) && x.id != null ? String(x.id) : stableKey(x); }
   function rawId(x) { return x == null ? '' : String(x); }
+
+  function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+
+  /* A stop the person answered. `picks` holds the row they chose, by id, with the time of
+     the choice: the newest choice wins, and it is written into both copies before the rules
+     run, so the two copies become the same row and the merge goes through. Without this a
+     picked value would meet the other device's edit again and ask forever. */
+  function applyPicks(base, a, b) {
+    var picks = {};
+    [base, a, b].forEach(function (d) {
+      if (!isPlain(d) || !isPlain(d.picks)) return;
+      Object.keys(d.picks).forEach(function (id) {
+        var p = d.picks[id];
+        if (!isPlain(p)) return;
+        if (!hasOwn(picks, id) || (+p.at || 0) > (+picks[id].at || 0)) picks[id] = p;
+      });
+    });
+    Object.keys(picks).forEach(function (id) {
+      var p = picks[id];
+      [a, b].forEach(function (d) {
+        if (!isPlain(d) || !Array.isArray(d.accounts)) return;
+        d.accounts.forEach(function (acc) {
+          if (!isPlain(acc) || !Array.isArray(acc.tx)) return;
+          for (var i = 0; i < acc.tx.length; i++) {
+            if (String(acc.tx[i].id) !== id) continue;
+            if (p.row === null) acc.tx.splice(i, 1);
+            else acc.tx[i] = parseJson(JSON.stringify(p.row));
+            return;
+          }
+        });
+        if (p.row === null || !Array.isArray(d.archive)) return;
+        for (var j = 0; j < d.archive.length; j++) {
+          if (String(d.archive[j].id) === id) { d.archive[j] = parseJson(JSON.stringify(p.row)); return; }
+        }
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------ year closing
+     A year close used to carry a fresh random id on every device, so closing the
+     same year on two devices left two «رصيد مرحّل» rows and two archive rows, and
+     the carried balance doubled. The identity of a year close is the year (and the
+     account), not the moment it was made: same id, same stamp, on every device. */
+  function carryYear(t) {
+    if (!isPlain(t) || t.type !== 'open' || typeof t.note !== 'string') return null;
+    var m = /^رصيد مرحّل من سنة (\d{4})$/.exec(t.note.trim());
+    return m ? m[1] : null;
+  }
+
+  function settleYearIds(doc) {
+    if (!isPlain(doc)) return;
+    if (Array.isArray(doc.accounts)) {
+      doc.accounts.forEach(function (a) {
+        if (!isPlain(a) || !Array.isArray(a.tx)) return;
+        var byYear = {};
+        a.tx.forEach(function (t) { var y = carryYear(t); if (y) (byYear[y] = byYear[y] || []).push(t); });
+        Object.keys(byYear).forEach(function (y) {
+          if (byYear[y].length !== 1) return;         // two rows for one year: leave it to be seen
+          var t = byYear[y][0];
+          t.id = 'carry-' + y + '-' + a.id;
+          t.ts = Date.UTC(+y + 1, 0, 1);
+        });
+      });
+    }
+    if (Array.isArray(doc.archive)) {
+      var seen = {};
+      doc.archive.forEach(function (r) { if (isPlain(r) && r.year) seen[r.year] = (seen[r.year] || 0) + 1; });
+      doc.archive.forEach(function (r) {
+        if (!isPlain(r) || !r.year || seen[r.year] !== 1) return;
+        r.id = 'arch-' + r.year;
+        r.ts = Date.UTC(+r.year + 1, 0, 1);
+      });
+    }
+  }
+
+  /* The trash is the record of when a row was deleted, so it is also the deletion
+     stamp the merge uses. One entry per deleted row: the newest wins. A stale copy
+     of an entry must never come back after the row was restored. */
+  function trashKey(x) {
+    if (!isPlain(x)) return null;
+    if (x.k === 'acc') return isPlain(x.acc) && x.acc.id != null ? 'a' + x.acc.id : null;
+    if (x.k === 'tx') return isPlain(x.tx) && x.tx.id != null ? 't' + x.tx.id : null;
+    return null;
+  }
+
+  function settleTrash(base, a, b) {
+    var best = {}, order = [];
+    [base, a, b].forEach(function (d) {
+      if (!isPlain(d) || !Array.isArray(d.trash)) return;
+      d.trash.forEach(function (x) {
+        var k = trashKey(x);
+        if (!k) return;
+        if (!hasOwn(best, k)) { best[k] = x; order.push(k); return; }
+        if ((+x.ts || 0) > (+best[k].ts || 0)) best[k] = x;
+      });
+    });
+    var out = order.map(function (k) { return best[k]; });
+    out.sort(function (x, y) { return (+x.ts || 0) - (+y.ts || 0); });
+    if (isPlain(a)) a.trash = out.slice();
+    if (isPlain(b)) b.trash = out.slice();
+  }
+
+  /* A row that is in its account cannot still be in the trash or carry a delete
+     mark, otherwise it can be restored a second time and the amount doubles.
+     The rule reads the row itself, never a clock. */
+  function settleRestored(doc) {
+    if (!isPlain(doc) || !Array.isArray(doc.accounts)) return doc;
+    var live = {};
+    doc.accounts.forEach(function (a) {
+      if (!isPlain(a)) return;
+      if (a.id != null) live['a' + a.id] = 1;
+      (Array.isArray(a.tx) ? a.tx : []).forEach(function (t) { if (isPlain(t) && t.id != null) live['t' + t.id] = 1; });
+    });
+    if (Array.isArray(doc.trash)) {
+      var seen = {}, keep = [];
+      for (var i = doc.trash.length - 1; i >= 0; i--) {
+        var k = trashKey(doc.trash[i]);
+        if (!k || live[k] || seen[k]) continue;
+        seen[k] = 1; keep.push(doc.trash[i]);
+      }
+      doc.trash = keep.reverse();
+    }
+    if (Array.isArray(doc.del)) doc.del = doc.del.filter(function (id) { return !live['t' + id] && !live['a' + id]; });
+    if (isPlain(doc.picks)) {                       // a decision list that never grows forever
+      var ids = Object.keys(doc.picks);
+      if (ids.length > 200) {
+        ids.sort(function (x, y) { return (+doc.picks[x].at || 0) - (+doc.picks[y].at || 0); });
+        var trimmed = {};
+        ids.slice(ids.length - 200).forEach(function (id) { trimmed[id] = doc.picks[id]; });
+        doc.picks = trimmed;
+      }
+    }
+    return doc;
+  }
+
+  /* What the two copies disagree about, named so a person can decide: a year closed
+     twice with two different balances, and one transaction changed on both devices
+     into two different values. */
+  function carryAmounts(doc) {
+    var out = {}, accs = isPlain(doc) && Array.isArray(doc.accounts) ? doc.accounts : [];
+    accs.forEach(function (a) {
+      if (!isPlain(a) || !Array.isArray(a.tx)) return;
+      a.tx.forEach(function (t) {
+        var y = carryYear(t);
+        if (!y) return;
+        out[String(a.id) + '|' + y] = { year: +y, acc: String(a.id), name: String(a.name || ''), amount: +t.amount };
+      });
+    });
+    return out;
+  }
+
+  function txById(doc) {
+    var out = {}, accs = isPlain(doc) && Array.isArray(doc.accounts) ? doc.accounts : [];
+    accs.forEach(function (a) {
+      if (!isPlain(a) || !Array.isArray(a.tx)) return;
+      a.tx.forEach(function (t) { if (isPlain(t) && t.id != null) out[String(t.id)] = t; });
+    });
+    return out;
+  }
+
+  // b is this device, a is the other one.
+  function clashes(b, a) {
+    var years = [], rows = [];
+    var here = carryAmounts(b), there = carryAmounts(a);
+    Object.keys(here).forEach(function (k) {
+      if (!hasOwn(there, k)) return;
+      if (same(here[k].amount, there[k].amount)) return;
+      years.push({ year: here[k].year, acc: here[k].acc, name: here[k].name, here: here[k].amount, there: there[k].amount });
+    });
+    var hb = txById(b), ht = txById(a);
+    Object.keys(hb).forEach(function (id) {
+      var x = hb[id], y = ht[id];
+      if (!y || same(x, y)) return;
+      if (!(+x.up > 0) || !(+y.up > 0)) return;        // only one side edited it: no question
+      rows.push({
+        id: id,
+        here: { type: x.type, amount: x.amount, date: x.date, note: x.note, up: +x.up || 0 },
+        there: { type: y.type, amount: y.amount, date: y.date, note: y.note, up: +y.up || 0 }
+      });
+    });
+    return { years: years.slice(0, 5), rows: rows.slice(0, 5) };
+  }
 
   // سجل الحركات: بيتزود بس، ومفيش سطر بيتحذف منه. الاتحاد بالوقت وبيرجع مرتب.
   function settleLog(base, a, b) {
@@ -1066,7 +1271,9 @@ body.has-banner .topbar{top:var(--bkH,52px)}
       if (m !== NO_MERGE) return m;
       // the same record changed on both sides: the edit stamp decides, newest first
       var upA = +a.up, upB = +b.up, hasA = isFinite(upA) && upA > 0, hasB = isFinite(upB) && upB > 0;
-      if (hasA && hasB) return upA === upB ? NO_MERGE : (upA > upB ? a : b);
+      /* Both sides changed this record and the results differ. The edit stamps are two
+         different machines' wall clocks, so they cannot decide a money value: stop and ask. */
+      if (hasA && hasB) return NO_MERGE;
       if (hasA) return a;                          // only the other device recorded an edit
       if (hasB) return b;                          // only this device recorded an edit
       return NO_MERGE;                             // no way to tell which value is the later one
@@ -1111,8 +1318,17 @@ body.has-banner .topbar{top:var(--bkH,52px)}
         // Then it is the answer, on both devices, and nobody is asked. An unmarked deletion is
         // still a question.
         var deleter = !hasA ? tombA : tombB;
-        if (!deleter || !deleter[k]) return NO_MERGE;
-        drop[k] = 1;                               // marked: the row stays deleted, in both copies
+        if (!deleter || !hasOwn(deleter, k)) return NO_MERGE;        // unmarked: a question
+        /* A marked deletion is the answer only when the other side did not change the row,
+           or when the deletion is provably later than that change (the trash records when
+           it happened). Otherwise a delete against an edit stops and asks: money is never
+           thrown away because one device happened to be quicker. */
+        var survivor = hasA ? aById[k] : bById[k];
+        if (!same(baseById[k], survivor)) {
+          var tdel = +deleter[k] || 0, tedit = +((survivor && survivor.up) || 0);
+          if (!(tdel && tedit && tdel > tedit)) return NO_MERGE;
+        }
+        drop[k] = 1;                               // settled: the row stays deleted, in both copies
       }
       for (i2 = 0; i2 < b.length; i2++) {
         var bid = String(b[i2].id);
@@ -1169,8 +1385,13 @@ body.has-banner .topbar{top:var(--bkH,52px)}
         var id = String(bv[i].id), ea = inA[id], ec = inC[id];
         var segs = path.concat([{ k: k, id: id }]);
         if (!ea || !ec) {
-          if (marks[id]) continue;                       // a marked deletion is settled, not a question
-          out.push({ segs: segs, gone: !ea ? 'there' : 'here', row: ea || ec || null });
+          var surv = ea || ec || null;
+          if (hasOwn(marks, id)) {                       // marked: settled only if the survivor is untouched
+            if (same(bv[i], surv)) continue;
+            var td = +marks[id] || 0, te = +((surv && surv.up) || 0);
+            if (td && te && td > te) continue;
+          }
+          out.push({ segs: segs, gone: !ea ? 'there' : 'here', row: surv });
           continue;
         }
         collectMissing(bv[i], ea, ec, segs, out, marks); // a row inside a row: a transaction inside an account
@@ -1350,7 +1571,9 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   GoogleDrive.prototype.folderId = async function () {
     // Recheck the uniquely matching folder on each operation; a cached folder can
     // diverge if another device performed a simultaneous first-time setup.
-    if(this._folderFixed)return this._folderId;
+    /* The folder id is cached for five minutes: looking it up on every check doubled the
+       requests for no gain. A stale id simply falls back to a fresh lookup on the next error. */
+    if(this._folderId&&this._folderAt&&(Date.now()-this._folderAt)<300000)return this._folderId;
     if(this._folderPending)return this._folderPending;
     var self=this;
     this._folderPending=(async function(){
@@ -1358,14 +1581,14 @@ body.has-banner .topbar{top:var(--bkH,52px)}
       var q="name='"+name+"' and mimeType='application/vnd.google-apps.folder' and trashed=false";
       var files=await self._listExact(q);
       if(files.length>1)throw SyncError('dup','more than one Drive folder uses this name');
-      if(files.length){self._folderId=files[0].id;return self._folderId}
+      if(files.length){self._folderId=files[0].id;self._folderAt=Date.now();return self._folderId}
       var body=JSON.stringify({name:self.folderName,mimeType:'application/vnd.google-apps.folder'});
       var c=await self._do('POST',self.base+'/files?fields=id',{body:body,headers:{'Content-Type':'application/json'}}), cj=parseJson(c.text);
       if(c.status>=400||!cj||!cj.id)throw SyncError('graph','could not create the Drive folder'+apiMessage(c),c);
       // Do not write an independent ledger if another device initialized the same folder.
       files=await self._listExact(q);
       if(files.length!==1||files[0].id!==cj.id)throw SyncError('dup','Drive folder creation could not be verified uniquely');
-      self._folderId=cj.id;return self._folderId;
+      self._folderId=cj.id;self._folderAt=Date.now();return self._folderId;
     })();
     try{return await this._folderPending}finally{this._folderPending=null}
   };
@@ -1491,6 +1714,8 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     this.now = cfg.now || function () { return Date.now(); };
     this.retry = cfg.retry || [3000, 10000, 30000, 60000, 120000, 300000];
     this.pollMs = cfg.pollMs || 60000;
+    this.pushFollowMs = cfg.pushFollowMs || 300;   // a quick look right after a push
+    this._paused = false;                          // true while the app is hidden
     this.touchDelay = cfg.touchDelay || 1200;
 
     this.enabled = false;
@@ -1517,9 +1742,22 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     if (this._touchTimer) { clearTimeout(this._touchTimer); this._touchTimer = null; }
   };
 
+  /* While the app is hidden there is nothing to look at: stop the timer so a phone in a
+     pocket is not polling, and look again immediately when it comes back. */
+  Engine.prototype.pause = function () {
+    this._paused = true;
+    this._clearTimers();
+  };
+
+  Engine.prototype.resume = function () {
+    this._paused = false;
+    if (this.enabled && !this._blocked) this.runNow();
+  };
+
   Engine.prototype._schedule = function (ms) {
     var self = this;
     if (this._timer) clearTimeout(this._timer);
+    if (this._paused) { this._timer = null; return; }
     this._timer = setTimeout(function () { self._timer = null; self.runNow(); }, Math.max(1000, ms));
   };
 
@@ -1537,7 +1775,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
 
   // a local change happened: push it shortly, and keep it marked until it lands
   Engine.prototype.touch = function () {
-    if (!this.enabled||this._blocked) return;
+    if (!this.enabled||this._blocked||this._paused) return;
     var self = this;
     this._emit({ pending: true });
     if (this._touchTimer) clearTimeout(this._touchTimer);
@@ -1546,6 +1784,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
 
   Engine.prototype.runNow = function () {
     if (!this.enabled||this._blocked) return Promise.resolve({ result: 'off' });
+    if (this._paused) return Promise.resolve({ result: 'paused' });
     return this._run();
   };
 
@@ -1565,7 +1804,9 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     }
     if (out && (out.result === 'push' || out.result === 'pull' || out.result === 'conflict' || out.result === 'none')) {
       this._fails = 0;
-      this._schedule(this.pollMs);
+      /* right after a push, look again at once: the other device may have written in between,
+         and the device that just pushed must not be the one left behind. */
+      this._schedule(out.result === 'push' ? this.pushFollowMs : this.pollMs);
     }
     if (this._queued) {
       this._queued = false;
@@ -1672,12 +1913,13 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     }
     ['pname', 'logo', 'grace'].forEach(function (k) { settleSetting(base, a, b, k); });
     settleLog(base, a, b);                                       // سجل الحركات: اتحاد بالوقت
-    settleGrowList(base, a, b, 'trash', rowId);                   // المحذوف المؤقت: اتحاد
-    settleGrowList(base, a, b, 'archive', rowId);                 // الأرشيف: اتحاد
+    applyPicks(base, a, b);                                       // قرار اتاخد بالضغط: بيتكتب في النسختين
+    [base, a, b].forEach(settleYearIds);                          // إقفال السنة: هوية واحدة لكل سنة
+    settleTrash(base, a, b);                                      // المحذوف المؤقت: صف واحد لكل صف، الأحدث
     settleGrowList(base, a, b, 'del', rawId, 500);                // علامات الحذف: اتحاد
 var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
     if (merged === NO_MERGE) return null;
-    return JSON.stringify(merged);
+    return JSON.stringify(settleRestored(merged));
   };
 
   Engine.prototype._done = function (result, extra) {
@@ -1706,6 +1948,7 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
 
   Engine.prototype._reconcile = async function (text, h, st, meta, depth) {
     var et = meta.eTag || meta.cTag || null;
+    /* The routine look is silent: only a real transfer counts as work for the status chip. */
     if (!(st.etag && et && st.etag === et && st.hash === h)) this._emit({ busy: true });
 
     // 1) the remote file is the one we last synced
@@ -1761,6 +2004,19 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
 
     // 3) both sides changed since the last common version
     return await this._conflict(text, h, depth);
+  };
+
+  // What the two copies disagree about, or null when the merge failed for another reason.
+  Engine.prototype._ask = function (baseDoc, localText, remoteText) {
+    var local = parseJson(localText), remote = parseJson(remoteText);
+    if (!isPlain(local) || !isPlain(remote)) return null;
+    var marks = tombstones(remote), mine = tombstones(local), k;
+    for (k in mine) if (hasOwn(mine, k)) marks[k] = Math.max(+marks[k] || 0, +mine[k] || 0);
+    var missing = [];
+    if (isPlain(baseDoc)) missing = collectMissing(baseDoc, remote, local, [], [], marks);
+    var clash = clashes(local, remote);
+    if (!missing.length && !clash.years.length && !clash.rows.length) return null;
+    return { missing: missing.slice(0, 5), clash: clash };
   };
 
   Engine.prototype._unchanged = async function (text) {
@@ -1861,6 +2117,11 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
         }
         var st=this.getState()||{}, saved=st.recovery;
         if(!saved || saved.hash!==h){saved=await this.drive.recoveryCopy(this.name,text,this.deviceId);saved.hash=h;this.setState(Object.assign({},st,{recovery:saved}));}
+        /* Nothing is written and nothing is dropped. When the disagreement can be named,
+           the app is told exactly what it is and the person decides; both versions stay,
+           this one on the device and the other in the recovery file. */
+        var ask = this._ask(baseDoc, text, remote.text);
+        if (ask) return this._done('conflict', { conflict: Object.assign({ name: saved.name, at: this.now(), kept: 'local', unique: true }, ask) });
         // A missing base (e.g. >300k chars) or an unmergeable change must not choose a winner.
         throw this._recoveryError('diverged',saved);
       }
@@ -1871,17 +2132,17 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
       this._saved(r, h, text);
       // The copy is kept either way; `unique` says whether it still holds something the live
       // file does not, which is the only case the user has to act on.
-      var unique = true, missing = [];
+      var unique = true, missing = [], clash = { years: [], rows: [] };
       try {
         var savedDoc = parseJson(remote.text), liveDoc = parseJson(text);
-        if (savedDoc !== null && liveDoc !== null) unique = !jsonSubset(savedDoc, liveDoc);
+        if (savedDoc !== null && liveDoc !== null) { unique = !jsonSubset(savedDoc, liveDoc); clash = clashes(liveDoc, savedDoc); }
         if (isPlain(baseDoc) && isPlain(savedDoc) && isPlain(liveDoc)) {
           var marks = tombstones(savedDoc), marksB = tombstones(liveDoc);
           for (var mk in marksB) if (Object.prototype.hasOwnProperty.call(marksB, mk)) marks[mk] = 1;
           collectMissing(baseDoc, savedDoc, liveDoc, [], missing, marks);
         }
       } catch (e) { /* unreadable: keep the notice */ }
-      return this._done('conflict', { conflict: { name: copy, at: this.now(), kept: 'local', unique: unique, missing: missing.slice(0, 5) } });
+      return this._done('conflict', { conflict: { name: copy, at: this.now(), kept: 'local', unique: unique, missing: missing.slice(0, 5), clash: clash } });
     }
     throw SyncError('conflict', 'the file kept changing; the other copy is saved, this one will retry');
   };
@@ -2256,6 +2517,7 @@ try{var _l=FS&&FS.load();
  if(_l)db=JSON.parse(_l);
 }catch(e){}
 db=cleanDb(db);
+setTimeout(cutWarnShow,600);
 db.sel=null;
 if(typeof db.grace!=='number')db.grace=7;
 function mig(){db.accounts.forEach(function(a){(a.tx||[]).forEach(function(t){if(t.type==='open'&&t.note==='رصيد من البرنامج السابق')t.note=''})})}
@@ -2337,12 +2599,28 @@ function cleanTx(t,ids){
  var id=String(t.id==null?'':t.id);if(!/^[A-Za-z0-9_-]{1,40}$/.test(id)||ids[id])id=uid();ids[id]=1;
  var dt=okDate(t.date)?t.date:(/^\d{4}-\d{2}-\d{2}$/.test(String(t.date))?ymdL(pd(t.date)):today());
  var o={id:id,ts:isFinite(+t.ts)?+t.ts:Date.now(),type:t.type,no:String(t.no==null?'':t.no),date:dt,amount:r2(am),note:String(t.note==null?'':t.note)};if(t.dateReview===true||dt>today())o.dateReview=true;var pm=t.type==='pay'&&(t.pm==='chq'||t.pm==='trf')?t.pm:'';if(pm){o.pm=pm;if(pm==='chq'&&okDate(t.chq))o.chq=t.chq}if(isFinite(+t.up)&&+t.up>0)o.up=+t.up;return o}
+/* القيمة الطويلة ما بتتقصّش في السكوت: بتتحفظ زي ما هي وبتتنبّه. الحدود نفسها
+   بتتفرض عند الإدخال والاستيراد، مش بتشيل حاجة من بياناته من وراه. */
+var _cutWarn=[];
+function cutWarn(what,v,max){var s=String(v==null?'':v);if(s.length<=max)return;_cutWarn=_cutWarn||[];_cutWarn.push(what+' ('+s.length+' حرف، المسموح '+max+')')}
+function cutWarnShow(){if(!_cutWarn||!_cutWarn.length)return;var l=_cutWarn.slice(0,3);_cutWarn=[];notify('فيه قيمة أطول من المسموح، ومحتفظ بيها زي ما هي: '+l.join(' · '))}
 function cleanAcc(a,ids){
  if(!a||typeof a!=='object')return null;
  var id=String(a.id==null?'':a.id);if(!/^[A-Za-z0-9_-]{1,40}$/.test(id)||ids['a'+id])id=uid();ids['a'+id]=1;
- var o={id:id,name:(String(a.name==null?'':a.name).slice(0,200)||'بدون اسم'),tx:[]};if(a.kind==='oth')o.kind='oth';
- ['phone','rep','memo'].forEach(function(k){if(a[k]!=null&&String(a[k]).trim())o[k]=String(a[k]).slice(0,k==='memo'?500:100)});var tm=parseInt(a.term,10);if(a.tu==='d'){o.tu='d';o.term=(tm>=1&&tm<=365)?tm:1}else if(tm>1&&tm<=52)o.term=tm;
+ var o={id:id,name:(String(a.name==null?'':a.name)||'بدون اسم'),tx:[]};if(a.kind==='oth')o.kind='oth';cutWarn('اسم الحساب',o.name,200);
+ ['phone','rep','memo'].forEach(function(k){if(a[k]!=null&&String(a[k]).trim()){o[k]=String(a[k]);cutWarn(k==='memo'?'الملاحظة الثابتة':(k==='phone'?'التليفون':'المندوب'),o[k],k==='memo'?500:100)}});var tm=parseInt(a.term,10);if(a.tu==='d'){o.tu='d';o.term=(tm>=1&&tm<=365)?tm:1}else if(tm>1&&tm<=52)o.term=tm;
  (Array.isArray(a.tx)?a.tx:[]).forEach(function(t){var c=cleanTx(t,ids);if(c)o.tx.push(c)});return o}
+/* صف موجود في الحساب ما ينفعش يفضل في السلة ولا عليه علامة حذف: لو فضل، بيترجع تاني
+   والمبلغ بيتضاعف. القاعدة بتقرا الصف نفسه، مش أي وقت. */
+function tidyMarks(d){
+ var live={},accs=Array.isArray(d.accounts)?d.accounts:[];
+ accs.forEach(function(a){if(!a)return;if(a.id!=null)live['a'+a.id]=1;(Array.isArray(a.tx)?a.tx:[]).forEach(function(t){if(t&&t.id!=null)live['t'+t.id]=1})});
+ if(Array.isArray(d.trash)){var seen={},keep=[];
+  for(var i=d.trash.length-1;i>=0;i--){var x=d.trash[i],k=x&&x.k==='acc'?('a'+(x.acc&&x.acc.id)):(x&&x.k==='tx'?('t'+(x.tx&&x.tx.id)):null);
+   if(!k||live[k]||seen[k])continue;seen[k]=1;keep.push(x)}
+  d.trash=keep.reverse()}
+ if(Array.isArray(d.del))d.del=d.del.filter(function(id){return !live['t'+id]&&!live['a'+id]});
+ return d}
 function cleanDb(d){
  if(!d||typeof d!=='object'||!Array.isArray(d.accounts))return{accounts:[],sel:null};
  var ids={},accs=[];d.accounts.forEach(function(a){var c=cleanAcc(a,ids);if(c)accs.push(c)});d.accounts=accs;
@@ -2356,9 +2634,9 @@ function cleanDb(d){
  if(!d.snooze||typeof d.snooze!=='object'||Array.isArray(d.snooze))d.snooze={};
  if(typeof d.grace!=='number'||!isFinite(d.grace)||d.grace<0)d.grace=7;
  if(d.pname!=null&&typeof d.pname!=='string')d.pname=String(d.pname);
- if(typeof d.logo!=='string'||d.logo.indexOf('data:image/')!==0||d.logo.length>800000)delete d.logo;
- d.archive=(Array.isArray(d.archive)?d.archive:[]).filter(function(r){return r&&typeof r==='object'&&Array.isArray(r.accs)}).map(function(r){return{year:+r.year||0,end:String(r.end||''),ts:+r.ts||0,accs:r.accs.filter(function(x){return x&&typeof x==='object'}).map(function(x){return{id:String(x.id||''),name:String(x.name||''),kind:x.kind==='oth'?'oth':'',carried:+x.carried||0,tx:(Array.isArray(x.tx)?x.tx:[]).map(function(t){return cleanTx(t,{})}).filter(Boolean)}})}});
- d.sel=null;return d}
+ if(typeof d.logo!=='string'||d.logo.indexOf('data:image/')!==0)delete d.logo;else cutWarn('اللوجو',d.logo,800000);
+ d.archive=(Array.isArray(d.archive)?d.archive:[]).filter(function(r){return r&&typeof r==='object'&&Array.isArray(r.accs)}).map(function(r){return{id:String(r.id||('arch-'+(+r.year||0))),year:+r.year||0,end:String(r.end||''),ts:+r.ts||0,accs:r.accs.filter(function(x){return x&&typeof x==='object'}).map(function(x){return{id:String(x.id||''),name:String(x.name||''),kind:x.kind==='oth'?'oth':'',carried:+x.carried||0,tx:(Array.isArray(x.tx)?x.tx:[]).map(function(t){return cleanTx(t,{})}).filter(Boolean)}})}});
+ d.sel=null;tidyMarks(d);return d}
 var DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 function dayName(s){return okDate(s)?DAYS[pd(s).getDay()]:''}
 function D(s){var n=dayName(s);return (n?'<small>'+n+'</small> ':'')+'<span class="num">'+esc(s)+'</span>'}
@@ -3403,10 +3681,19 @@ function delTx(id){var a=acc(),t=a.tx.find(function(x){return x.id===id});if(!t)
 function delAccount(){var a=acc();if(!a)return;if(!can('delacc')){deny();return}var t=totals(a);
  dlg('تأكيد حذف حساب',delInfo([['الحساب','<b>'+esc(a.name)+'</b>'],['النوع',isO(a)?'حساب أخرى':'مورد'],['عدد الحركات','<span class="num">'+a.tx.length+'</span>'],['الرصيد الحالي','<b class="'+(t.b>0?'bd':'ok')+'">'+fmt(t.b)+'</b>']],'هيتحذف الحساب وكل حركاته. تقدر ترجعه من سلة المحذوفات خلال 30 يوم.')+'<label style="margin-top:10px">للتأكيد اكتب كلمة: حذف</label><input id="delOk">',[['إلغاء'],['حذف الحساب','dng',function(){var c=document.getElementById('delOk');if(c.value.trim()!=='حذف'){c.focus();c.style.borderColor='var(--red)';return false}db.accounts=db.accounts.filter(function(x){return x.id!==a.id});delMark(a.id);(db.trash=db.trash||[]).push({k:'acc',ts:Date.now(),acc:a});lg('حذف حساب',a.name,a.tx.length+' حركة');db.sel=null;editId=null;save();render();utoast('تم حذف الحساب')}]])}
 function restoreT(i){var x=db.trash[i];if(!x)return;if(x.k==='acc'?!can('delacc'):!can('del'))return;
- if(x.k==='acc'){if(!db.accounts.some(function(a){return a.id===x.acc.id}))db.accounts.push(x.acc);delUnmark(x.acc.id);lg('استرجاع حساب',x.acc.name,'')}
- else{var a=db.accounts.find(function(a){return a.id===x.aid});if(!a){a={id:x.aid,name:x.an,tx:[]};db.accounts.push(a)}a.tx.push(x.tx);delUnmark(x.tx.id);lg('استرجاع حركة',a.name,fmtTx(x.tx))}
+ if(x.k==='acc'){
+  /* الحساب موجود؟ ما بيتضافش تاني — الاسترجاع بيحصل مرة واحدة بس */
+  if(!db.accounts.some(function(a){return a.id===x.acc.id})){db.accounts.push(x.acc);lg('استرجاع حساب',x.acc.name,'')}
+  delUnmark(x.acc.id)}
+ else{var a=db.accounts.find(function(a){return a.id===x.aid});if(!a){a={id:x.aid,name:x.an,tx:[]};db.accounts.push(a)}
+  /* الحركة موجودة في الحساب؟ ما بتتضافش تاني، عشان المبلغ ما يتضاعفش */
+  if(!a.tx.some(function(t){return t.id===x.tx.id})){a.tx.push(x.tx);lg('استرجاع حركة',a.name,fmtTx(x.tx))}
+  delUnmark(x.tx.id)}
  db.trash.splice(i,1);save();render()}
-function showTrash(){var l=db.trash||[];dlg('سلة المحذوفات','<div style="max-height:55vh;overflow:auto">'+(l.length?l.map(function(x,i){return '<div class="acc" style="cursor:default"><div>'+(x.k==='acc'?'حساب: <b>'+esc(x.acc.name)+'</b><small>'+x.acc.tx.length+' حركة</small>':esc(x.an)+' — '+esc(fmtTx(x.tx)))+'<small>'+tsFmt(x.ts).slice(0,10)+'</small></div><button class="sec" data-r="'+i+'">استرجاع</button></div>'}).join(''):'<div class="empty">السلة فاضية</div>')+'</div>',[['إغلاق']],1)}
+function trashBack(x){if(!x)return false;if(x.k==='acc')return db.accounts.some(function(a){return a.id===(x.acc&&x.acc.id)});
+ var a=db.accounts.find(function(a){return a.id===x.aid});return !!(a&&a.tx.some(function(t){return t.id===(x.tx&&x.tx.id)}))}
+function showTrash(){var l=db.trash||[],rows=[];l.forEach(function(x,i){if(!trashBack(x))rows.push({x:x,i:i})});
+ dlg('سلة المحذوفات','<div style="max-height:55vh;overflow:auto">'+(rows.length?rows.map(function(r){var x=r.x;return '<div class="acc" style="cursor:default"><div>'+(x.k==='acc'?'حساب: <b>'+esc(x.acc.name)+'</b><small>'+x.acc.tx.length+' حركة</small>':esc(x.an)+' — '+esc(fmtTx(x.tx)))+'<small>'+tsFmt(x.ts).slice(0,10)+'</small></div><button class="sec" data-r="'+r.i+'">استرجاع</button></div>'}).join(''):'<div class="empty">السلة فاضية</div>')+'</div>',[['إغلاق']],1)}
 function showLog(){var L=(db.log||[]).slice().reverse(),acs={},acts={};L.forEach(function(x){if(x.acc)acs[x.acc]=1;if(x.act)acts[x.act]=1});
  var opt=function(o,all){return '<option value="">'+all+'</option>'+Object.keys(o).sort().map(function(k){return '<option>'+esc(k)+'</option>'}).join('')};
  dlg('سجل التعديلات','<div class="logf"><input id="lgq" placeholder="بحث في السجل..."><select id="lga">'+opt(acs,'كل الحسابات')+'</select><select id="lgo">'+opt(acts,'كل العمليات')+'</select><input class="en" id="lgf" placeholder="من تاريخ (YYYY-MM-DD)"><input class="en" id="lgt" placeholder="إلى تاريخ (YYYY-MM-DD)"></div><div id="lgr"></div>',[['إغلاق']],1);
@@ -3724,7 +4011,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='3.0.5',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='4.0.0',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -3746,6 +4033,9 @@ function editAcc(){var a=acc();if(!a)return;if(!can('acc')){deny();return}var ki
    if(n.length>200){er.textContent='اسم الحساب لازم يكون 200 حرف أو أقل';g('Name').focus();return false}
    if(db.accounts.some(function(x){return x.id!==a.id&&x.name.trim()===n})){er.textContent='فيه حساب تاني بالاسم ده';g('Name').focus();return false}
    var ph=g('Phone').value.trim(),rp=g('Rep').value.trim(),mm=g('Memo').value.trim(),tr=kind==='sup'?termRead('eaTerm'):{n:1,u:'w'};
+   if(ph.length>100){er.textContent='التليفون لازم يكون 100 حرف أو أقل';g('Phone').focus();return false}
+   if(rp.length>100){er.textContent='اسم المندوب لازم يكون 100 حرف أو أقل';g('Rep').focus();return false}
+   if(mm.length>500){er.textContent='الملاحظة الثابتة لازم تكون 500 حرف أو أقل';g('Memo').focus();return false}
    if(!tr){er.textContent='اكتب مدة السداد: رقم من 1 لـ 365 يوم، أو من 1 لـ 52 أسبوع';g('TermN').focus();return false}
    var ch=[];if(n!==a.name)ch.push('الاسم: '+a.name+' ← '+n);if(kind!==k0)ch.push('النوع: '+(kind==='oth'?'حساب أخرى':'مورد'));if(ph!==(a.phone||''))ch.push('التليفون: '+(ph||'—'));if(rp!==(a.rep||''))ch.push('المندوب: '+(rp||'—'));if(kind==='sup'&&(tr.n!==termN(a)||tr.u!==termU(a)))ch.push('مدة السداد: '+termTxt({term:tr.n,tu:tr.u}));if(mm!==(a.memo||''))ch.push('الملاحظة');
    if(!ch.length)return;lg('تعديل حساب',a.name,ch.join(' / '));
@@ -3827,6 +4117,12 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'4.0.0',items:[
+  'المزامنة بتقف تمامًا لما البرنامج في الخلفية (مفيش أي طلب على Drive) وبتبص أول ما ترجع، والبحث الدوري بقى طلب واحد بدل طلبين.',
+  'إقفال السنة بقى صف واحد لكل سنة مهما اتقفل على كذا جهاز؛ ولو المبلغين مختلفين البرنامج بيوقف ويوريك المبلغين وتختار واحد بضغطة.',
+  'حذف حركة ضد تعديلها: مفيش حذف في السكوت — بيوقف ويسأل، والنسخة المعدّلة بتتحفظ في السلة، والقرار من البانل بضغطة.',
+  'تعديل نفس الحركة على الجهازين: مفيش جهاز بياخد القرار بسبب ساعته، والبانل بيوريك القيمتين وتختار واحدة.',
+  'استرجاع من السلة مرة واحدة بس، والاستيراد والاسترجاع بيتفحصوا كله الأول، ومفيش قيمة بتتقصّ في السكوت — لو أطول من المسموح بيقولك.']},
  {v:'3.0.5',items:[
   'المزامنة بقت أسرع: البرنامج بيبص على الملف كل ثانية، والتغيير بيتنزل على الجهاز التاني في حوالي ثانية.',
   'الحفظ بيطلع على Drive في أقل من ربع ثانية، ولو سجلت كذا حركة ورا بعض بيطلعوا مرة واحدة.',
@@ -3932,8 +4228,32 @@ document.getElementById('empBtn').onclick=function(){if(ROLE==='emp')return;sp.s
 empSync();
 
 /* restore from automatic backups */
+/* فحص كامل قبل أي استرجاع: مفيش تصليح صامت لمبلغ أو تاريخ، ومفيش صف بيتشال في السكوت. */
+function moneyStrict(v){if(typeof v==='number')return isFinite(v);var s=dig(v);return /^-?\d+(\.\d{1,2})?$/.test(s)&&isFinite(Number(s))}
+function docProblems(d){
+ if(!d||typeof d!=='object')return ['الملف مش ملف بيانات'];
+ var out=[],accs=Array.isArray(d.accounts)?d.accounts:[],ids={};
+ if(!Array.isArray(d.accounts))return ['الملف مفيهوش قائمة حسابات'];
+ accs.forEach(function(a,ai){
+  var w='حساب '+(ai+1)+(a&&a.name?(' ('+String(a.name).slice(0,40)+')'):'');
+  if(!a||typeof a!=='object'){out.push(w+': مش صالح');return}
+  if(a.id!=null){if(ids['a'+a.id])out.push(w+': معرّف مكرر');ids['a'+a.id]=1}
+  if(a.tx!=null&&!Array.isArray(a.tx))out.push(w+': الحركات مش قائمة');
+  (Array.isArray(a.tx)?a.tx:[]).forEach(function(t,ti){
+   var q=w+' حركة '+(ti+1);
+   if(!t||typeof t!=='object'){out.push(q+': مش صالحة');return}
+   if(!({inv:1,ret:1,pay:1,open:1})[t.type])out.push(q+': نوع الحركة غير معروف');
+   if(!moneyStrict(t.amount))out.push(q+': المبلغ "'+String(t.amount).slice(0,20)+'" مش رقم واضح');
+   if(!okDate(t.date))out.push(q+': التاريخ "'+String(t.date).slice(0,20)+'" مش تاريخ صحيح');
+   if(t.id!=null){if(ids['t'+t.id])out.push(q+': معرّف مكرر');ids['t'+t.id]=1}
+  })
+ });
+ return out.slice(0,20)}
 function restoreTxt(txt){var o;try{o=JSON.parse(txt)}catch(x){notify('الملف غير صالح');return}
- var fin=function(d){if(!d||!Array.isArray(d.accounts)){notify('الملف غير صالح');return}ask('سيتم استبدال البيانات الحالية بالنسخة دي. متأكد؟',function(){
+ var fin=function(d){if(!d||!Array.isArray(d.accounts)){notify('الملف غير صالح');return}
+  /* الملف بيتفحص كله الأول: أي سطر مش مفهوم بيوقف الاسترجاع كله، بدل ما يتطبق نصه */
+  var bad=docProblems(d);if(bad.length){dlg('الملف فيه مشكلة — الاسترجاع اتلغى','<p style="margin:0 0 8px;line-height:1.8">الملف فيه <b class="num">'+bad.length+'</b> مشكلة، فمفيش أي حاجة اتغيرت:</p><ul class="newl">'+bad.slice(0,6).map(function(p){return '<li>'+esc(p)+'</li>'}).join('')+'</ul>',[['تمام']]);return}
+  ask('سيتم استبدال البيانات الحالية بالنسخة دي. متأكد؟',function(){
   var go=function(){db=cleanDb(d);mig();lg('استرجاع نسخة','','');from=to='';save();brandUpd();render()};
   /* نسخة إجبارية قبل أي استرجاع: لو الاسترجاع طلع غلط، دي اللي ترجّعك */
   bkSaveNow(JSON.stringify(db),'restore').then(function(ok){if(ok)go();else notify('ماعرفتش أحفظ نسخة قبل الاسترجاع، فالاسترجاع اتلغى')})
@@ -3946,13 +4266,16 @@ if(window.pharmacyBackup&&window.pharmacyBackup.list){bkL.style.display='';bkL.o
  dlgEl.querySelector('.tw').onclick=function(e){var b=e.target.closest('[data-bkf]');if(!b)return;window.pharmacyBackup.read(b.dataset.bkf).then(function(t){if(!t){notify('تعذر قراءة النسخة');return}restoreTxt(t)})}})}}
 
 /* import suppliers */
-function impParse(txt){var out=[],bad=0,dup=0,seen={};db.accounts.forEach(function(a){seen[a.name.trim()]=1});
+function impParse(txt){var out=[],bad=0,dup=0,seen={},badLines=[];db.accounts.forEach(function(a){seen[a.name.trim()]=1});
  String(txt||'').split(/\r?\n/).forEach(function(l,i){if(!l.trim())return;var c=l.indexOf('\t')>-1?l.split('\t'):l.indexOf(';')>-1?l.split(';'):l.match(/("([^"]|"")*"|[^,]*)(,|$)/g).map(function(x){return x.replace(/,$/,'')});
   c=c.map(function(x){return String(x||'').trim().replace(/^"|"$/g,'').replace(/""/g,'"').trim()});var n=c[0],v=c.length>1&&c[1]!==''?calcVal(c[1]):0;
-  if(!n||n.length>200){bad++;return}if(isNaN(v)){if(i===0&&!out.length)return;bad++;return}if(seen[n]){dup++;return}seen[n]=1;out.push({n:n,v:r2(v)})});return{l:out,bad:bad,dup:dup}}
+  if(!n||n.length>200){bad++;badLines.push(i+1);return}if(isNaN(v)){if(i===0&&!out.length)return;bad++;badLines.push(i+1);return}if(seen[n]){dup++;return}seen[n]=1;out.push({n:n,v:r2(v)})});return{l:out,bad:bad,dup:dup,badLines:badLines}}
 document.getElementById('impSup').onclick=function(){if(ROLE==='emp')return;sp.style.display='none';
  dlg('استيراد موردين من Excel','<p style="margin:0 0 8px;color:var(--mute);line-height:1.8">في Excel خلّي اسم المورد في عمود، والرصيد السابق في العمود اللي جنبه. ظلّل الخانات وانسخها (Ctrl+C)، والصقها هنا (Ctrl+V). أو اختار ملف CSV.</p><textarea id="isTxt" rows="8" placeholder="شركة المتحدة&#9;5000&#10;ابن سينا&#9;0"></textarea><div class="row" style="margin-top:8px"><select id="isKind"><option value="sup">موردين</option><option value="oth">حسابات أخرى</option></select><button class="sec" id="isFileB">اختيار ملف CSV</button></div><input type="file" id="isFile" accept=".csv,.txt" style="display:none"><div id="isPrev" style="font-size:13px;margin-top:8px;color:var(--mute);line-height:1.8"></div>',
- [['إلغاء'],['استيراد','',function(){var r=impParse(document.getElementById('isTxt').value),k=document.getElementById('isKind').value;if(!r.l.length){document.getElementById('isPrev').textContent='مفيش أسماء جديدة تتضاف';return false}
+ [['إلغاء'],['استيراد','',function(){var r=impParse(document.getElementById('isTxt').value),k=document.getElementById('isKind').value;
+  /* سطر مش مفهوم = مفيش استيراد خالص، مش استيراد نصه */
+  if(r.badLines.length){document.getElementById('isPrev').textContent='مفيش حاجة اتضافت: سطر '+r.badLines.slice(0,6).join('، ')+' فيه بيانات مش مفهومة (الاسم أو الرصيد)';return false}
+  if(!r.l.length){document.getElementById('isPrev').textContent='مفيش أسماء جديدة تتضاف';return false}
    var doImp=function(){r.l.forEach(function(x){var a={id:uid(),name:x.n,tx:[]};if(k==='oth')a.kind='oth';if(x.v)a.tx.push({id:uid(),ts:Date.now(),type:'open',no:'',date:today(),amount:x.v,note:''});db.accounts.push(a)});
     lg('استيراد موردين','',r.l.length+' حساب');htab=k==='oth'?'ot':'co';db.sel=null;save();render();toast('اتضاف '+r.l.length+' حساب')};
    /* نسخة إجبارية قبل أي استيراد، زي الاسترجاع */
@@ -3968,10 +4291,10 @@ document.getElementById('logoF').onchange=function(e){var f=e.target.files[0];e.
 
 /* year closing + archive */
 function bkSnap(cb){var json=JSON.stringify(db);if(window.pharmacyBackup){window.pharmacyBackup.save(json).then(function(r){if(r&&r.ok){bkMark();cb()}else notify('تعذر حفظ نسخة احتياطية، الإقفال اتلغى')}).catch(function(){notify('تعذر حفظ نسخة احتياطية، الإقفال اتلغى')})}else{dl(json,'application/json','pharmacy-backup-before-close-'+today()+'.json');bkMark();setTimeout(cb,400)}}
-function closeYear(y,dry){var D0=y+'-12-31',rec={year:y,end:D0,ts:Date.now(),accs:[]},cnt=0;
+function closeYear(y,dry){var D0=y+'-12-31',rec={id:'arch-'+y,year:y,end:D0,ts:Date.UTC(y+1,0,1),accs:[]},cnt=0;
  db.accounts.forEach(function(a){var keep={};if(!isO(a))aging(a).weeks.forEach(function(w){if(!w.open&&w.due>D0&&w.start<=D0)w.rows.forEach(function(r){if(r.t.date<=D0)keep[r.t.id]=1})});
   var arch=[],rest=[],B=0;a.tx.forEach(function(t){if(!t.dateReview&&t.date<=D0&&!keep[t.id]){arch.push(t);B+=sign(t)}else rest.push(t)});if(!arch.length)return;cnt+=arch.length;if(dry)return;B=r2(B);
-  if(B)rest.unshift({id:uid(),ts:Date.now(),type:'open',no:'',date:addDays(D0,1),amount:B,note:'رصيد مرحّل من سنة '+y});
+  if(B)rest.unshift({id:'carry-'+y+'-'+a.id,ts:Date.UTC(y+1,0,1),type:'open',no:'',date:addDays(D0,1),amount:B,note:'رصيد مرحّل من سنة '+y});
   arch.forEach(function(t){delMark(t.id)});
   a.tx=rest;rec.accs.push({id:a.id,name:a.name,kind:a.kind||'',carried:B,tx:arch})});
  if(dry)return cnt;(db.archive=db.archive||[]).push(rec);lg('إقفال سنة','',y+' ('+rec.accs.length+' حساب)');return rec}
@@ -4109,8 +4432,39 @@ function syncSettle(m,keep){var c=syncStatus&&syncStatus.conflict,segs=m&&m.segs
  var has=!!syncRowFind(segs),p=syncRowParent(segs);
  var rid=segs[segs.length-1].id;
  if(keep){delUnmark(rid);if(!has&&p&&m.row){p.arr.push(m.row);if(p.k==='tx')p.arr.sort(function(x,y){return (x.ts||0)-(y.ts||0)})}}
- if(!keep){delMark(rid);if(has&&p){for(var i=p.arr.length-1;i>=0;i--)if(String(p.arr[i].id)===String(rid))p.arr.splice(i,1)}}
+ if(!keep){delMark(rid);if(has&&p){for(var i=p.arr.length-1;i>=0;i--)if(String(p.arr[i].id)===String(rid)){
+   /* النسخة المعدّلة بتتحفظ في السلة، ووقت القرار هو اللي بيحسم الحذف على الجهاز التاني */
+   if(p.k==='tx'){var ac=syncRowFind(segs.slice(0,-1));(db.trash=db.trash||[]).push({k:'tx',ts:Date.now(),aid:(ac&&ac.id)||'',an:(ac&&ac.name)||'',tx:p.arr[i]})}
+   p.arr.splice(i,1);break}}}
  if(c&&c.name)syncHideConflict(c.name);save();render();syRender()}
+/* قرار بيتاخد بضغطة: القيمة المختارة بتتكتب في الصف هنا، وبتتسجل في «picks» بالوقت،
+   والدمج بيكتبها في النسختين قبل ما يقارن — فالسؤال ما بيرجعش تاني. */
+function syncPickClash(which){
+ var c=syncStatus&&syncStatus.conflict,cl=c&&c.clash;if(!cl)return;
+ var at=Date.now();db.picks=db.picks||{};
+ var y=cl.years&&cl.years[0],r=cl.rows&&cl.rows[0];
+ if(y){
+  var val=which==='there'?y.there:y.here,acc=db.accounts.find(function(a){return String(a.id)===String(y.acc)});
+  if(acc&&Array.isArray(acc.tx))acc.tx.forEach(function(t){
+   if(t.type==='open'&&String(t.note||'').trim()==='رصيد مرحّل من سنة '+y.year){t.amount=val;t.up=at;db.picks[String(t.id)]={at:at,row:JSON.parse(JSON.stringify(t))}}
+  });
+  (db.archive||[]).forEach(function(rec){
+   if(+rec.year!==+y.year)return;
+   rec.id=rec.id||('arch-'+y.year);
+   (rec.accs||[]).forEach(function(x){if(String(x.id)===String(y.acc))x.carried=val});
+   db.picks[String(rec.id)]={at:at,row:JSON.parse(JSON.stringify(rec))};
+  });
+ } else if(r){
+  var v=which==='there'?r.there:r.here;
+  db.accounts.forEach(function(a){(a.tx||[]).forEach(function(t){
+   if(String(t.id)!==String(r.id))return;
+   t.type=v.type;t.amount=v.amount;t.date=v.date;t.note=v.note;t.up=at;
+   db.picks[String(t.id)]={at:at,row:JSON.parse(JSON.stringify(t))};
+  })});
+ } else return;
+ if(c.name)syncHideConflict(c.name);
+ save();render();syRender();setTimeout(function(){try{syncNow()}catch(e){}},60);
+}
 function syncRememberConflict(c){try{localStorage.setItem('pharmacy-sync-conflict',JSON.stringify(c))}catch(e){}}
 function syncAccountNow(){
  if(syncBridge&&syncBridge.status)return syncBridge.status().then(function(r){return (r&&r.connected&&r.account)||null}).catch(function(){return null});
@@ -4302,8 +4656,18 @@ function syRender(){
   }
   h+='</div>';
   if(syncConflictShown()){
-   var cf=syncStatus.conflict,m=(cf.missing&&cf.missing.length)?cf.missing[0]:null;
-   if(m){
+   var cf=syncStatus.conflict,m=(cf.missing&&cf.missing.length)?cf.missing[0]:null,cl=cf.clash;
+   if(cl&&((cl.years&&cl.years.length)||(cl.rows&&cl.rows.length))){
+    var y0=cl.years&&cl.years[0],r0=cl.rows&&cl.rows[0];
+    h+='<div style="margin-top:8px;line-height:1.9;font-size:12.5px;border-top:1px solid var(--line);padding-top:8px"><b>محتاج قرارك:</b> '
+      +(y0?('إقفال سنة '+y0.year+(y0.name?' لحساب '+esc(y0.name):'')+' اتعمل على الجهازين بمبلغين مختلفين — هنا <b class="num">'+fmt(y0.here)+'</b> وفي النسخة التانية <b class="num">'+fmt(y0.there)+'</b>')
+           :('حركة اتعدلت على الجهازين بشكل مختلف — هنا '+fmt(r0.here.amount)+' ('+esc(String(r0.here.date))+'، '+esc(NAME[r0.here.type]||'')+') وفي النسخة التانية '+fmt(r0.there.amount)+' ('+esc(String(r0.there.date))+'، '+esc(NAME[r0.there.type]||'')+')'))
+      +'<div style="margin-top:7px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">'
+      +'<button class="sec" data-cyh="1" style="width:auto;display:inline-block;padding:4px 12px;font-size:12px">استخدم القيمة هنا'+(y0?' ('+fmt(y0.here)+')':(r0?' ('+fmt(r0.here.amount)+')':''))+'</button>'
+      +'<button class="sec" data-cyt="1" style="width:auto;display:inline-block;padding:4px 12px;font-size:12px">استخدم القيمة في النسخة التانية'+(y0?' ('+fmt(y0.there)+')':(r0?' ('+fmt(r0.there.amount)+')':''))+'</button>'
+      +'<button class="sec" data-cbh="1" style="width:auto;display:inline-block;font-size:11.5px;padding:2px 9px">إخفاء</button></div>'
+      +'<div style="margin-top:6px;font-size:11px;color:var(--mute)">مفيش حاجة اتغيرت ولا اتشالت. النسخة التانية محفوظة في ملف '+esc(cf.name)+'</div></div>';
+   } else if(m){
     var here=(m.gone==='here');
     h+='<div style="margin-top:8px;line-height:1.9;font-size:12.5px;border-top:1px solid var(--line);padding-top:8px">'
       +'<b>محتاج قرارك:</b> '+(here?'حاجة اتحذفت من الجهاز ده واتعدلت في الجهاز التاني':'حاجة اتحذفت من الجهاز التاني واتعدلت هنا')+' — '+syncRowLabel(m)
@@ -4319,6 +4683,10 @@ function syRender(){
   }
  }
  box.innerHTML=h;
+ var cyh=box.querySelector('[data-cyh]');
+ if(cyh)cyh.onclick=function(){syncPickClash('here')};
+ var cyt=box.querySelector('[data-cyt]');
+ if(cyt)cyt.onclick=function(){syncPickClash('there')};
  var cbtn=box.querySelector('[data-cbh]');
  if(cbtn)cbtn.onclick=function(){var c=syncStatus&&syncStatus.conflict;if(c&&c.name)syncHideConflict(c.name);syRender()};
  var cbr=box.querySelector('[data-cbr]');
