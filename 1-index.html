@@ -1471,6 +1471,16 @@ body.has-banner .topbar{top:var(--bkH,52px)}
       var remote0 = await this.drive.read(this.name);
       if (!remote0) return await this._sync((depth || 0) + 1);
       if (isEmptyDoc(text)) return await this._adopt(text, et, depth);      // fresh install: nothing of ours to lose
+      // The other side already holds everything this device holds (a device that came back
+      // without its sync history, for instance): take it instead of writing over it. There
+      // is nothing of ours to keep, so this needs no copy and no question.
+      var mine = parseJson(text), theirs = parseJson(remote0.text);
+      if (mine !== null && theirs !== null && jsonSubset(mine, theirs)) {
+        var taken = await this._apply(remote0.text);
+        if (taken === null) throw SyncError('apply', 'could not apply the OneDrive copy');
+        await this._pulled(et, taken);
+        return this._done('pull');
+      }
       var choice = this.confirmFirst ? await this.confirmFirst(remote0.text, text) : 'local';
       if (choice === 'remote') {
         var copy = await this._saveCopy(text);                              // our own copy is kept, never dropped
