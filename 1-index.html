@@ -2088,8 +2088,7 @@ function renderHome(m){
  if(!db.accounts.length){m.innerHTML=welcomeHtml();return}
  var r=homeRows(hq,o),G=debtGroups(),T=o?G.oth:G.sup,X=fullMode,kp=o?null:kpiVals();
  var BL=o?'إجمالي المديونية (حسابات أخرى)':'إجمالي المديونية',SH='<div class="stats np" id="hStats"><div class="stat main">'+BL+'<b>'+fmt(T.b)+'</b><small>'+(o?'اللي عليك للحسابات الأخرى':'اللي عليك لكل الموردين')+'</small></div>';
- if(o)SH+='<div class="stat">عدد الحسابات<b><span class="num">'+G.oth.n+'</span></b><small>تحت التصريف / مستحضرات / مستلزمات</small></div>';
- else{
+ if(!o){
   SH+='<div class="stat r">المتأخرات<b>'+fmt(kp.ar)+'</b><small>'+(kp.lateN?'<span class="num">'+kp.lateN+'</span> مورد متأخر':'مفيش موردين متأخرين')+'</small></div>';
   if(fullMode)SH+='<div class="stat">فواتير الشهر<b>'+fmt(kp.mi)+'</b></div><div class="stat">مدفوع الشهر<b>'+fmt(kp.mp)+'</b></div>';
  }
