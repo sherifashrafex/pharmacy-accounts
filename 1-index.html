@@ -905,6 +905,122 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     return true;
   }
 
+  /* ------------------------------------------------------------ uniting two copies
+     A conflict used to mean "one copy wins, the other is saved aside". When the two
+     copies only differ by work each device did, nothing has to win: the two can be
+     united and both devices end up with everything. The engine keeps the document it
+     last shared with the other side (`state.base`), so it can tell which side changed
+     what. The rules are deliberately narrow, because a wrong union on accounts data is
+     worse than a conflict:
+
+       * only one side changed a value  -> take the changed value;
+       * both sides added a row        -> keep both rows (rows carry their own id);
+       * both sides changed one record -> the newer edit stamp (`up`) wins;
+       * a row the last shared copy had is gone on either side -> that is a deletion,
+         and a deletion is never merged away: it stays a conflict, surfaced;
+       * anything else is a disagreement the app does not guess at.
+  */
+  var NO_MERGE = { noMerge: true };
+
+  function isPlain(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+
+  function hasId(v) { return isPlain(v) && (typeof v.id === 'string' || typeof v.id === 'number'); }
+
+  // Same content, whatever the key order was.
+  function stableKey(v) {
+    if (v === null || typeof v !== 'object') return JSON.stringify(v);
+    if (Array.isArray(v)) {
+      var out = [];
+      for (var i = 0; i < v.length; i++) out.push(stableKey(v[i]));
+      return '[' + out.join(',') + ']';
+    }
+    var keys = Object.keys(v).sort(), parts = [];
+    for (var j = 0; j < keys.length; j++) parts.push(JSON.stringify(keys[j]) + ':' + stableKey(v[keys[j]]));
+    return '{' + parts.join(',') + '}';
+  }
+
+  function same(a, b) { return stableKey(a) === stableKey(b); }
+
+  // base = what both sides last agreed on, a = the other device's copy, b = this device's.
+  // The base is only used to spot a deletion: a value is never picked because one copy still
+  // matches the base, since a copy that never received a change looks exactly the same.
+  function uniteValue(base, a, b) {
+    if (same(a, b)) return b;
+    if (Array.isArray(a) && Array.isArray(b)) return uniteList(base, a, b);
+    if (isPlain(a) && isPlain(b)) {
+      var m = uniteMap(base, a, b);
+      if (m !== NO_MERGE) return m;
+      // the same record changed on both sides: the edit stamp decides, newest first
+      var upA = +a.up, upB = +b.up, hasA = isFinite(upA) && upA > 0, hasB = isFinite(upB) && upB > 0;
+      if (hasA && hasB) return upA === upB ? NO_MERGE : (upA > upB ? a : b);
+      if (hasA) return a;                          // only the other device recorded an edit
+      if (hasB) return b;                          // only this device recorded an edit
+      return NO_MERGE;                             // no way to tell which value is the later one
+    }
+    return NO_MERGE;                               // two different values for one field
+  }
+
+  function uniteMap(base, a, b) {
+    if (!isPlain(base)) return NO_MERGE;
+    var kb = Object.keys(b), ka = Object.keys(a), bk = Object.keys(base), out = {}, i, k;
+    for (i = 0; i < bk.length; i++) {              // a key the last shared copy had is gone on one side
+      k = bk[i];
+      if (!Object.prototype.hasOwnProperty.call(a, k) || !Object.prototype.hasOwnProperty.call(b, k)) return NO_MERGE;
+    }
+    for (i = 0; i < kb.length; i++) {              // this device's key order, so the file reads the same
+      k = kb[i];
+      if (!Object.prototype.hasOwnProperty.call(a, k)) { out[k] = b[k]; continue; }   // new on this device
+      var v = uniteValue(base[k], a[k], b[k]);
+      if (v === NO_MERGE) return NO_MERGE;
+      out[k] = v;
+    }
+    for (i = 0; i < ka.length; i++) {              // added by the other device
+      k = ka[i];
+      if (!Object.prototype.hasOwnProperty.call(out, k)) out[k] = a[k];
+    }
+    return out;
+  }
+
+  function uniteList(base, a, b) {
+    if (!Array.isArray(base)) return NO_MERGE;
+    var i, all = base.concat(a, b), byId = all.length > 0;
+    for (i = 0; i < all.length; i++) if (!hasId(all[i])) byId = false;
+    if (byId) {                                    // rows carry their own id: unite by id
+      var baseById = {}, aById = {}, bById = {}, seen = {}, out = [];
+      for (i = 0; i < base.length; i++) baseById[String(base[i].id)] = base[i];
+      for (i = 0; i < a.length; i++) aById[String(a[i].id)] = a[i];
+      for (i = 0; i < b.length; i++) { bById[String(b[i].id)] = b[i]; seen[String(b[i].id)] = out.length; out.push(b[i]); }
+      for (var k in baseById) {                    // a row the last shared copy had, gone on either side
+        if (!Object.prototype.hasOwnProperty.call(aById, k) || !Object.prototype.hasOwnProperty.call(bById, k)) return NO_MERGE;
+      }
+      for (i = 0; i < a.length; i++) {
+        var id = String(a[i].id);
+        if (!Object.prototype.hasOwnProperty.call(seen, id)) { out.push(a[i]); continue; }   // added on the other device
+        var m = uniteValue(baseById[id], a[i], out[seen[id]]);
+        if (m === NO_MERGE) return NO_MERGE;
+        out[seen[id]] = m;
+      }
+      return out;
+    }
+    // no ids (the operations log, the trash): unite by content, and order by time when every row has one
+    var hb = {}, ha = {}, list = [], byTs = all.length > 0;
+    for (i = 0; i < all.length; i++) if (!(isPlain(all[i]) && typeof all[i].ts === 'number')) byTs = false;
+    for (i = 0; i < b.length; i++) { hb[stableKey(b[i])] = 1; list.push(b[i]); }
+    for (i = 0; i < a.length; i++) { ha[stableKey(a[i])] = 1; if (!hb[stableKey(a[i])]) list.push(a[i]); }
+    for (i = 0; i < base.length; i++) {            // something the last shared copy had is gone on one side
+      var kk = stableKey(base[i]);
+      if (!ha[kk] || !hb[kk]) return NO_MERGE;
+    }
+    if (byTs) {                                    // insertion sort keeps equal times in place
+      for (i = 1; i < list.length; i++) {
+        var x = list[i], j = i - 1;
+        while (j >= 0 && list[j].ts > x.ts) { list[j + 1] = list[j]; j--; }
+        list[j + 1] = x;
+      }
+    }
+    return list;
+  }
+
   function apiMessage(res) {
     var j = parseJson(res && res.text);
     var e = j && j.error;
@@ -1278,10 +1394,38 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     return await this._reconcile(text, h, st, meta, depth);
   };
 
-  Engine.prototype._saved = function (res, h) {
+  // Remember the document both sides now share: the next unite needs it to see who
+  // changed what. A very large document skips it rather than risk the storage quota.
+  Engine.prototype._shared = function (text) {
+    return (typeof text === 'string' && text.length > 0 && text.length <= 300000) ? text : null;
+  };
+
+  Engine.prototype._saved = function (res, h, text) {
     var item = res && res.item;
     var et = item && (item.eTag || item.cTag) || null;
-    this.setState({ etag: et, hash: h, at: this.now() });
+    var st = { etag: et, hash: h, at: this.now() };
+    var shared = this._shared(text);
+    if (shared) st.base = shared;
+    this.setState(st);
+  };
+
+  // this device now runs on the copy that came from the other side
+  Engine.prototype._pulled = async function (et, applied) {
+    var st = { etag: et, hash: await sha256Hex(applied), at: this.now() };
+    var shared = this._shared(applied);
+    if (shared) st.base = shared;
+    this.setState(st);
+  };
+
+  // The union of the two copies, or null when uniting would mean guessing.
+  Engine.prototype._unite = function (localText, remoteText, st) {
+    var baseText = st && typeof st.base === 'string' ? st.base : null;
+    if (!baseText) return null;                    // no shared history: keep the old rule
+    var base = parseJson(baseText), a = parseJson(remoteText), b = parseJson(localText);
+    if (!isPlain(base) || !isPlain(a) || !isPlain(b)) return null;
+    var merged = uniteValue(base, a, b);
+    if (merged === NO_MERGE) return null;
+    return JSON.stringify(merged);
   };
 
   Engine.prototype._done = function (result, extra) {
@@ -1302,7 +1446,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
       throw SyncError('graph', 'create raced and the file vanished');
     }
     if (r.status >= 400) throw SyncError('graph', 'create HTTP ' + r.status + (r.error || ''), r);
-    this._saved(r, h);
+    this._saved(r, h, text);
     return this._done('push');
   };
 
@@ -1315,7 +1459,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
       var r = await this.drive.write(this.name, text, { ifMatch: st.etag });
       if (r.status === 412) return await this._conflict(text, h, depth);   // someone wrote in between
       if (r.status >= 400) throw SyncError('graph', 'push HTTP ' + r.status + (r.error || ''), r);
-      this._saved(r, h);
+      this._saved(r, h, text);
       return this._done('push');
     }
 
@@ -1332,7 +1476,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
         var copy = await this._saveCopy(text);                              // our own copy is kept, never dropped
         var applied = await this._apply(remote0.text);
         if (applied === null) throw SyncError('apply', 'could not apply the OneDrive copy');
-        this.setState({ etag: et, hash: await sha256Hex(applied), at: this.now() });
+        await this._pulled(et, applied);
         return this._done('pull', { conflict: { name: copy, at: this.now(), kept: 'remote' } });
       }
       if (choice === null || choice === undefined) return this._postpone();
@@ -1355,7 +1499,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     if (!remote) return await this._sync((depth || 0) + 1);              // deleted under us
     var applied = await this._apply(remote.text);
     if (applied === null) throw SyncError('apply', 'could not apply the OneDrive copy');
-    this.setState({ etag: et, hash: await sha256Hex(applied), at: this.now() });
+    await this._pulled(et, applied);
     return this._done('pull');
   };
 
@@ -1388,11 +1532,25 @@ body.has-banner .topbar{top:var(--bkH,52px)}
       if (!meta) return await this._sync((depth || 0) + 1);            // deleted under us
       var remote = await this.drive.read(this.name);
       if (!remote) return await this._sync((depth || 0) + 1);
+      // Only additions on both sides: unite them instead of letting one copy win. No
+      // conflict file, and neither device loses what it did.
+      var united = this._unite(text, remote.text, this.getState() || {});
+      if (united !== null) {
+        if (!this.canApply()) return this._postpone();
+        var appliedU = await this._apply(united);
+        if (appliedU === null) throw SyncError('apply', 'could not apply the united copy');
+        var hu = await sha256Hex(appliedU);
+        var ru = await this.drive.write(this.name, appliedU, { ifMatch: meta.eTag || meta.cTag });
+        if (ru.status === 412 || ru.status === 409) { text = appliedU; h = hu; continue; }   // moved again: unite the newest
+        if (ru.status >= 400) throw SyncError('graph', 'united push HTTP ' + ru.status, ru);
+        this._saved(ru, hu, appliedU);
+        return this._done('pull');
+      }
       copy = await this._saveCopy(remote.text);
       var r = await this.drive.write(this.name, text, { ifMatch: meta.eTag || meta.cTag });
       if (r.status === 412 || r.status === 409) continue;              // written again: that version is saved next round
       if (r.status >= 400) throw SyncError('graph', 'conflict push HTTP ' + r.status, r);
-      this._saved(r, h);
+      this._saved(r, h, text);
       // The copy is kept either way; `unique` says whether it still holds something the live
       // file does not, which is the only case the user has to act on.
       var unique = true;
@@ -1721,6 +1879,8 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     sha256Hex: sha256Hex,
     stamp: stamp,
     conflictName: conflictName,
+    unite: uniteValue,                      // exported so a test can drive the merge rules directly
+    NO_MERGE: NO_MERGE,
     isEmptyDoc: isEmptyDoc,
     SyncError: SyncError
   };
@@ -1797,7 +1957,7 @@ function cleanTx(t,ids){
  var am=parseFloat(t.amount);if(!isFinite(am))return null;
  var id=String(t.id==null?'':t.id);if(!/^[A-Za-z0-9_-]{1,40}$/.test(id)||ids[id])id=uid();ids[id]=1;
  var dt=okDate(t.date)?t.date:(/^\d{4}-\d{2}-\d{2}$/.test(String(t.date))?ymdL(pd(t.date)):today());
- var o={id:id,ts:isFinite(+t.ts)?+t.ts:Date.now(),type:t.type,no:String(t.no==null?'':t.no),date:dt,amount:r2(am),note:String(t.note==null?'':t.note)},pm=t.type==='pay'&&(t.pm==='chq'||t.pm==='trf')?t.pm:'';if(pm){o.pm=pm;if(pm==='chq'&&okDate(t.chq))o.chq=t.chq}return o}
+ var o={id:id,ts:isFinite(+t.ts)?+t.ts:Date.now(),type:t.type,no:String(t.no==null?'':t.no),date:dt,amount:r2(am),note:String(t.note==null?'':t.note)},pm=t.type==='pay'&&(t.pm==='chq'||t.pm==='trf')?t.pm:'';if(pm){o.pm=pm;if(pm==='chq'&&okDate(t.chq))o.chq=t.chq}if(isFinite(+t.up)&&+t.up>0)o.up=+t.up;return o}
 function cleanAcc(a,ids){
  if(!a||typeof a!=='object')return null;
  var id=String(a.id==null?'':a.id);if(!/^[A-Za-z0-9_-]{1,40}$/.test(id)||ids['a'+id])id=uid();ids['a'+id]=1;
@@ -2143,7 +2303,7 @@ function saveAll(){
  var pm=type==='pay'&&g('Pm')?g('Pm').value:'',chq=(pm==='chq'&&et&&et.chq)?et.chq:'';
  var W=type==='open'?[]:entryWarns(a,type,amt,date,no,et?et.id:null);
  var go=function(){
-  if(et){var old=JSON.parse(JSON.stringify(et));lg('تعديل حركة',a.name,fmtTx(et)+'  ←  '+fmtTx({type:type,no:no,amount:amt,date:date}));et.type=type;et.no=no;et.date=date;et.amount=amt;et.note=note;if(pm)et.pm=pm;else delete et.pm;if(chq)et.chq=chq;else delete et.chq;editId=null;ftype=type;save();render();toastUndo('تم حفظ التعديل',function(){undoTx(a.id,old)});return}
+  if(et){var old=JSON.parse(JSON.stringify(et));lg('تعديل حركة',a.name,fmtTx(et)+'  ←  '+fmtTx({type:type,no:no,amount:amt,date:date}));et.type=type;et.no=no;et.date=date;et.amount=amt;et.note=note;et.up=Date.now();if(pm)et.pm=pm;else delete et.pm;if(chq)et.chq=chq;else delete et.chq;editId=null;ftype=type;save();render();toastUndo('تم حفظ التعديل',function(){undoTx(a.id,old)});return}
   ld[type]=date;lg('إضافة',a.name,fmtTx({type:type,no:no,amount:amt,date:date}));
   var nt={id:uid(),ts:Date.now(),type:type,no:no,date:date,amount:amt,note:note};if(pm)nt.pm=pm;if(chq)nt.chq=chq;a.tx.push(nt);
   showEntryType(type);
@@ -3170,7 +3330,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='7.0.5',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='7.0.6',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -3219,6 +3379,10 @@ function showHelp(){dlg('المساعدة','<div class="hlist"><button class="se
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'7.0.6',items:[
+  'لو الجهازين عدّلوا في نفس الوقت، البرنامج بقى يجمع الشغلين في نسخة واحدة بدل ما يحفظ واحدة ويستبدل التانية.',
+  'التعارض بقى بيظهر بس لو حاجة اتشالت من جهاز واتعدلت من التاني - ساعتها النسختين بيتحفظوا زي الأول.',
+  'لو حاجة اتحفظت على جنب في تعارض قديم، مفيش حاجة ضاعت: كل حاجة موجودة في النسخة الشغالة.']},
  {v:'7.0.5',items:[
   'جدول الموظفين في الإعدادات بقى من غير خانة «اسم الدخول» - الاسم والصلاحيات وبس.',
   'خانة كلمة السر بقت واسعة للعين، وخانة «حفظ تسجيل الدخول» اتظبط مكانها تحت الخانة على نفس الخط.',
