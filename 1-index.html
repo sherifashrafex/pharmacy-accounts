@@ -751,8 +751,8 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
  <link rel="apple-touch-icon" href="apple-touch-icon.png">
- <meta name="version" content="3.0.2">
- <script>window.PHARMACY_BUILD_VERSION='3.0.2';</script>
+ <meta name="version" content="3.0.3">
+ <script>window.PHARMACY_BUILD_VERSION='3.0.3';</script>
 </head>
 <body class="locked">
 <div id="lock" style="display:none"></div>
@@ -996,9 +996,68 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   // base = what both sides last agreed on, a = the other device's copy, b = this device's.
   // The base is only used to spot a deletion: a value is never picked because one copy still
   // matches the base, since a copy that never received a change looks exactly the same.
+  /* ---------------------------------------------------------------- merge rules
+     كل حقل في ملف البيانات وليه قاعدة. القواعد دي بتشتغل قبل الدمج نفسه، عشان قيمة
+     مختلفة في حقل واحد ما توقفش المزامنة كلها وتخلي الجهازين يقفوا مستنيين حد.
+     - عدادات بتزيد بس (users.rev, users.pwRev): الأحدث.
+     - إعدادات مفيهاش بصمة وقت (pname, logo, grace, users.mname): اللي جهاز واحد غيّره
+       هو الصح؛ ولو الاتنين غيّروه، الاتنين بيختاروا نفس القيمة (والنسخة التانية محفوظة
+       في ملف الاسترجاع اللي بيتكتب قبل الرفع).
+     - قوائم بتزيد بس (log, trash, archive, del): بتتحد من غير ما تعتبر سطر ناقص حذف.
+     - sel: الاختيار الظاهر على الشاشة، حالة عرض خاصة بكل جهاز، مش بتتنقل.
+     - الحسابات والحركات: زي ما هي — دمج بالمعرّف، وبصمة up بتحسم التعديل، والحذف ضد
+       تعديل بيفضل سؤال (ده قرار متعمد: بيانات فلوس مش بتتحسم بالتخمين).
+  */
+  function settleGrowList(base, a, b, key, idOf, cap) {
+    var out = [], seen = {};
+    [base, a, b].forEach(function (d) {
+      if (!isPlain(d) || !Array.isArray(d[key])) return;
+      d[key].forEach(function (x) {
+        var k = idOf(x);
+        if (k == null || k === '' || seen[k]) return;
+        seen[k] = 1; out.push(x);
+      });
+    });
+    if (cap && out.length > cap) out = out.slice(out.length - cap);
+    if (isPlain(a)) a[key] = out.slice();
+    if (isPlain(b)) b[key] = out.slice();
+  }
+  function rowId(x) { return isPlain(x) && x.id != null ? String(x.id) : stableKey(x); }
+  function rawId(x) { return x == null ? '' : String(x); }
+
+  // سجل الحركات: بيتزود بس، ومفيش سطر بيتحذف منه. الاتحاد بالوقت وبيرجع مرتب.
+  function settleLog(base, a, b) {
+    settleGrowList(base, a, b, 'log', function (x) {
+      return isPlain(x) ? (String(x.ts) + '|' + String(x.act) + '|' + String(x.acc) + '|' + String(x.txt) + '|' + String(x.u)) : stableKey(x);
+    });
+    [a, b].forEach(function (d) {
+      if (isPlain(d) && Array.isArray(d.log) && d.log.every(function (x) { return isPlain(x) && typeof x.ts === 'number'; })) {
+        d.log = d.log.slice().sort(function (x, y) { return x.ts - y.ts; });
+      }
+    });
+  }
+
+  // إعداد مالوش بصمة وقت: تغيير جهاز واحد هو الإجابة، ولو الاتنين غيّروه بيختاروا نفس القيمة.
+  function settleSetting(base, a, b, k) {
+    if (!isPlain(a) || !isPlain(b)) return;
+    var va = a[k], vb = b[k];
+    if (same(va, vb)) return;
+    if (isPlain(base) && same(base[k], va)) return;
+    if (isPlain(base) && same(base[k], vb)) return;
+    var pick = stableKey(va) >= stableKey(vb) ? va : vb;
+    a[k] = pick; b[k] = pick;
+  }
+
   function uniteValue(base, a, b, tombA, tombB) {
     if (same(a, b)) return b;
     if (Array.isArray(a) && Array.isArray(b)) return uniteList(base, a, b, tombA, tombB);
+    /* A single value only one device touched since the shared copy is that device's answer:
+       the other copy still holds exactly what both agreed on. Rows keep the deletion rules
+       below; this is for the plain values inside them (a name, a setting, a marker). */
+    if (base !== undefined && !isPlain(a) && !isPlain(b)) {
+      if (same(base, a)) return b;
+      if (same(base, b)) return a;
+    }
     if (isPlain(a) && isPlain(b)) {
       var m = uniteMap(base, a, b, tombA, tombB);
       if (m !== NO_MERGE) return m;
@@ -1598,7 +1657,21 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     if (!Array.isArray(a.del)) a.del = [];                 // a copy written before deletions were marked
     if (!Array.isArray(b.del)) b.del = [];
     if (!Array.isArray(base.del)) base.del = [];
-    var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
+        /* ---- قواعد الدمج لكل حقل، قبل ما الدمج يحاول ---- */
+    delete a.sel; delete b.sel; delete base.sel;                 // الاختيار على الشاشة: لكل جهاز
+    if (isPlain(a.users) && isPlain(b.users)) {
+      ['rev', 'pwRev'].forEach(function (k) {                    // عدادات بتزيد بس
+        var va = +a.users[k] || 0, vb = +b.users[k] || 0;
+        if (va !== vb) { var vm = Math.max(va, vb); a.users[k] = vm; b.users[k] = vm; }
+      });
+      settleSetting(base.users, a.users, b.users, 'mname');
+    }
+    ['pname', 'logo', 'grace'].forEach(function (k) { settleSetting(base, a, b, k); });
+    settleLog(base, a, b);                                       // سجل الحركات: اتحاد بالوقت
+    settleGrowList(base, a, b, 'trash', rowId);                   // المحذوف المؤقت: اتحاد
+    settleGrowList(base, a, b, 'archive', rowId);                 // الأرشيف: اتحاد
+    settleGrowList(base, a, b, 'del', rawId, 500);                // علامات الحذف: اتحاد
+var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
     if (merged === NO_MERGE) return null;
     return JSON.stringify(merged);
   };
@@ -3642,7 +3715,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='3.0.2',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='3.0.3',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -3745,6 +3818,12 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'3.0.3',items:[
+  'المزامنة بقت تكمل لما كلمة سر المدير تتغير على جهاز تاني، بدل ما تقف وتطلب منك تراجع النسختين.',
+  'قاعدة دمج لكل حقل في الملف: عدادات الأحدث، إعدادات الطرف اللي غيّرها، وسجل الحركات بيتجمع كله.',
+  'لو الجهازين سجلوا حركات في نفس الوقت، البرنامج بيدمج الحركتين مع بعض بدل ما يوقف المزامنة.',
+  'إصلاح: تعديلات الموبايل وتعديلات الكمبيوتر بقوا يوصلوا لملف واحد على Drive.',
+  'نفس السلوك في نسخة الكمبيوتر والموقع، من غير أي خطوة إضافية منك.']},
  {v:'3.0.2',items:[
   'لو Drive رفض البحث أو رجّع نتيجة ملتبسة، المزامنة بتقف من غير ما تعمل ملف حسابات تاني.',
   'على ويندوز، لو ملف الحسابات الأساسي تالف، البرنامج بيفتح نسخة سليمة منه لو موجودة.',
