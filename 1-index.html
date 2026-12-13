@@ -682,6 +682,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
 /* ---------- print ---------- */
 .pr{display:none}
 /* ---------- tour ---------- */
+#tour{display:none}
 #tour{position:fixed;inset:0;z-index:2500;direction:rtl}
 #tour .tspot{position:fixed;border-radius:12px;box-shadow:0 0 0 9999px rgba(8,14,18,.6);outline:2px solid var(--g);outline-offset:2px;pointer-events:none;transition:all .2s}
 #tour .tbox{
@@ -726,7 +727,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
  <link rel="apple-touch-icon" href="apple-touch-icon.png">
- <script>window.PHARMACY_BUILD_VERSION='7.1.1';</script>
+ <script>window.PHARMACY_BUILD_VERSION='7.1.2';</script>
 </head>
 <body class="locked">
 <div id="lock" style="display:none"></div>
@@ -3453,7 +3454,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='7.1.1',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='7.1.2',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -3555,6 +3556,10 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'7.1.2',items:[
+  'إصلاح: طبقة الشرح كانت بتقعد فوق الشاشة وهي فاضية، فكانت بتاكل أي لمسة والبرنامج يبان إنه مش بيستجيب على الموبايل. اتشالت من أول ما البرنامج يفتح، وبترجع تظهر بس وقت خطوات الشرح.',
+  'المزامنة على الموبايل زي 7.1.1: بتفضل متصلة بعد إعادة التحميل.',
+  'مفيش أي تغيير تاني في البرنامج.']},
  {v:'7.1.1',items:[
   'المزامنة على الموبايل بقت تفضل متصلة: تقفل الصفحة وتفتحها تاني وتلاقي حساب Google زي ما هو، مش هيسألك تدخل تاني كل مرة.',
   'التوكن بيتجدد لوحده في الخلفية من غير شاشة موافقة، والاتصال بيتقطع بس لو انت قطعت الاتصال، أو شلت الإذن من حساب Google، أو مسحت بيانات المتصفح.',
