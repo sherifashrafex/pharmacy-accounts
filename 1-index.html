@@ -56,16 +56,25 @@
 :root[data-pal=violet]{--g:#6d3fc4;--g2:#8a5ae0;--gl:#f0eafb}
 :root[data-pal=green]{--g:#2f7d32;--g2:#43a047;--gl:#e9f4e9}
 :root[data-pal=slate]{--g:#3b4a5e;--g2:#566a85;--gl:#eceff3}
+:root[data-pal=berry]{--g:#9c1f7a;--g2:#c02a97;--gl:#fbe9f5}
+:root[data-pal=amber]{--g:#8a5206;--g2:#b06d0d;--gl:#fdf1dd}
+:root[data-pal=olive]{--g:#4f6120;--g2:#6a8029;--gl:#eef3df}
 @media (prefers-color-scheme:dark){
   :root[data-pal=blue]:not([data-theme=light]){--g:#6aa8ff;--g2:#93c0ff;--gl:#12294a;--onG:#06182f}
   :root[data-pal=violet]:not([data-theme=light]){--g:#b794ff;--g2:#cfb4ff;--gl:#2a1f4a;--onG:#1c0f3a}
   :root[data-pal=green]:not([data-theme=light]){--g:#6fd47a;--g2:#9be3a3;--gl:#15301a;--onG:#06200a}
   :root[data-pal=slate]:not([data-theme=light]){--g:#aab7c8;--g2:#cbd5e1;--gl:#1f262e;--onG:#10161d}
+  :root[data-pal=berry]:not([data-theme=light]){--g:#f29ad6;--g2:#ffb8e6;--gl:#3a102c;--onG:#2a061f}
+  :root[data-pal=amber]:not([data-theme=light]){--g:#f3b95a;--g2:#ffd18c;--gl:#3a2a0e;--onG:#2a1c04}
+  :root[data-pal=olive]:not([data-theme=light]){--g:#b6cf6a;--g2:#cfe08f;--gl:#242c12;--onG:#161d06}
 }
 :root[data-pal=blue][data-theme=dark]{--g:#6aa8ff;--g2:#93c0ff;--gl:#12294a;--onG:#06182f}
 :root[data-pal=violet][data-theme=dark]{--g:#b794ff;--g2:#cfb4ff;--gl:#2a1f4a;--onG:#1c0f3a}
 :root[data-pal=green][data-theme=dark]{--g:#6fd47a;--g2:#9be3a3;--gl:#15301a;--onG:#06200a}
 :root[data-pal=slate][data-theme=dark]{--g:#aab7c8;--g2:#cbd5e1;--gl:#1f262e;--onG:#10161d}
+:root[data-pal=berry][data-theme=dark]{--g:#f29ad6;--g2:#ffb8e6;--gl:#3a102c;--onG:#2a061f}
+:root[data-pal=amber][data-theme=dark]{--g:#f3b95a;--g2:#ffd18c;--gl:#3a2a0e;--onG:#2a1c04}
+:root[data-pal=olive][data-theme=dark]{--g:#b6cf6a;--g2:#cfe08f;--gl:#242c12;--onG:#161d06}
 
 /* ---------- base ---------- */
 *{box-sizing:border-box}
@@ -561,6 +570,8 @@ button.del.ed:hover{background:var(--gl);color:var(--g)}
 .kbd{display:inline-block;font-family:Consolas,monospace;direction:ltr;background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:1px 8px;font-size:13px}
 .vh{margin:16px 0 2px;font-size:14px;color:var(--g)}
 .vcur{display:inline-block;margin-inline-start:6px;padding:0 8px;border-radius:999px;background:var(--gl);font-size:11px;font-weight:700}
+.vmore{width:100%;margin:8px 0 0;font-size:12.5px;color:var(--g)}
+.vmorel{margin-top:6px;color:var(--mute)}
 .ainfo{width:100%;font-size:13px;color:var(--mute);line-height:1.7}
 .amemo{color:var(--ink);background:var(--gl);border-radius:8px;padding:3px 10px;margin-top:4px;display:inline-block;font-size:12.5px}
 
@@ -591,6 +602,22 @@ button.del.ed:hover{background:var(--gl);color:var(--g)}
 #lock .err{color:var(--red);font-size:13px;min-height:22px}
 body.locked .app,body.locked .topbar{display:none}
 body.locked #lock{display:flex}
+/* user picker */
+#lock .upick{max-width:420px}
+#lock .ulogo{width:58px;height:58px;border-radius:18px;background:var(--g);color:var(--onG);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:30px;font-weight:800;line-height:1}
+#lock .usub{text-align:center;color:var(--mute);font-size:13.5px;margin:-10px 0 16px}
+#lock .ulist{display:flex;flex-direction:column;gap:8px}
+#lock .urow{display:flex;align-items:center;gap:11px;width:100%;min-height:60px;text-align:right;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;transition:border-color .15s,background .15s;font:inherit;color:inherit}
+#lock .urow:hover{border-color:color-mix(in srgb,var(--g) 45%,transparent);background:var(--hov);filter:none}
+#lock .urow.last{border-color:color-mix(in srgb,var(--g) 38%,transparent)}
+#lock .uav{width:38px;height:38px;border-radius:50%;background:var(--gl);color:var(--g);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;line-height:1;flex:none}
+#lock .uav.mgr{background:var(--g);color:var(--onG)}
+#lock .utx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+#lock .utx b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#lock .utx small{font-size:12px;color:var(--mute)}
+#lock .uch{color:var(--mute);font-size:18px;line-height:1;flex:none}
+#lock .ulink{width:100%;margin-top:12px;font-size:13px}
+#lock .pwho{display:flex;align-items:center;gap:10px;background:var(--hov);border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin-bottom:14px}
 
 /* ---------- tour ---------- */
 #tour{position:fixed;inset:0;z-index:2500;direction:rtl}
@@ -611,6 +638,17 @@ body.p-noedit [data-edit],body.p-nodel [data-del],body.p-nodelacc #delAcc,body.p
 body.isemp .stabs button[data-st="b"],body.isemp .stabs button[data-st="d"],body.isemp .stabs button[data-st="s"],body.isemp .stabs button[data-st="o"],
 body.isemp .spg[data-sp="b"],body.isemp .spg[data-sp="d"],body.isemp .spg[data-sp="s"],body.isemp .spg[data-sp="o"]{display:none!important}
 #syStat .fn{font-family:ui-monospace,Consolas,monospace;direction:ltr;display:inline-block;font-weight:700;background:var(--hov);border-radius:4px;padding:0 4px}
+
+/* ---------- temporary manager override ---------- */
+#elevBtn{display:none}
+body.isemp #elevBtn{display:inline-flex}
+#elevBar{display:none;align-items:center;gap:7px;background:var(--gl);color:var(--g);border:1px solid color-mix(in srgb,var(--g) 32%,transparent);border-radius:999px;padding:3px 9px;font-size:12.5px;font-weight:700}
+body.elev #elevBar{display:inline-flex}
+#elevBar svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#elevBar b{font-variant-numeric:tabular-nums;font-family:ui-monospace,Consolas,monospace;direction:ltr}
+#elevBar button{background:transparent;border:1px solid color-mix(in srgb,var(--g) 38%,transparent);color:var(--g);border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:700;cursor:pointer;width:auto;margin:0}
+#elevBar button:hover{background:color-mix(in srgb,var(--g) 14%,transparent);filter:none}
+body.elev #usrChip{border-color:color-mix(in srgb,var(--g) 45%,transparent)}
 
 /* ---------- data-source banner ---------- */
 #loadBanner{
@@ -667,11 +705,13 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <span class="sp"></span>
  <div class="tools">
   <span class="usr np" id="usrChip" style="display:none"></span>
+  <span id="elevBar" title="دخلت بصلاحيات المدير"><svg viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3"/><rect x="4" y="11" width="16" height="10" rx="2"/></svg><span>وضع المدير</span><b id="elevLeft">5:00</b><button id="elevOff">إنهاء</button></span>
+  <button id="elevBtn" class="ib" title="دخول المدير بكلمة السر (مؤقت)"><svg viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M17 6l2 2M14 9l2 2"/></svg></button>
   <button id="helpBtn" class="ib" title="مساعدة: جولة سريعة في البرنامج"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.8M12 17.2v.3"/></svg></button>
   <div class="setwrap"><button id="alBtn" class="ib" title="التنبيهات"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><span id="alBadge"></span></button><div id="alPanel"></div></div><span class="vsep"></span>
   <div class="setwrap"><button id="setBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="lb">الإعدادات</span></button>
    <div id="setPanel">
-    <div class="stabs"><button data-st="v" class="on">المظهر</button><button data-st="b">النسخ الاحتياطي</button><button data-st="d">البيانات</button><button data-st="p">الطباعة</button><button data-st="s">الأمان</button><button data-st="o" id="syTab">OneDrive</button></div>
+    <div class="stabs"><button data-st="v" class="on">المظهر</button><button data-st="b">المزامنة والنسخ</button><button data-st="d">البيانات</button><button data-st="p">الطباعة</button><button data-st="s">الأمان</button></div>
     <div class="spg on" data-sp="v">
     
     <div class="seg" id="themeSeg"><button data-th="light" title="فاتح"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2 12h2M20 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg>فاتح</button><button data-th="dark" title="داكن"><svg viewBox="0 0 24 24"><path d="M20.5 13.3A8.5 8.5 0 1 1 10.7 3.5a6.6 6.6 0 0 0 9.8 9.8z"/></svg>داكن</button><button data-th="auto" title="تلقائي حسب إعدادات ويندوز"><svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>تلقائي</button></div>
@@ -681,12 +721,20 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     <div class="zg" title="حجم البرنامج"><button id="zOut" title="تصغير (Ctrl -)">-</button><b class="en" id="zv" style="min-width:46px;text-align:center">100%</b><button id="zIn" title="تكبير (Ctrl +)">+</button><button id="zReset" title="الحجم التلقائي حسب الشاشة (Ctrl 0)">تلقائي</button></div>
     </div>
     <div class="spg" data-sp="b">
-    
+    <h2 style="margin-top:0">النسخ الاحتياطي</h2>
     <div class="row"><button class="sec" id="exp">حفظ نسخة</button><button class="sec" id="imp">استرجاع نسخة</button></div>
     <div id="bkStat" style="font-size:12.5px;line-height:1.6;margin:6px 0"></div>
     <button class="sec" id="bkSet" style="display:none"></button>
     <button class="sec" id="bkList" style="display:none">استرجاع من النسخ التلقائية</button>
     <input type="file" id="impFile" accept=".json" style="display:none">
+    <hr>
+    <h2 id="syTitle">مزامنة Google Drive</h2>
+    <div id="syStat" style="font-size:12.5px;line-height:1.7;margin:6px 0 10px"></div>
+    <button class="sec" id="syConnect">الاتصال بحساب Google</button>
+    <label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px"><input type="checkbox" id="syOn" style="width:auto;margin:0"> المزامنة التلقائية</label>
+    <button class="sec" id="syNow" style="display:none">مزامنة الآن</button>
+    <button class="sec" id="syOff" style="display:none">قطع الاتصال</button>
+    <div id="syNote" style="font-size:12px;color:var(--mute);line-height:1.7;margin-top:8px"></div>
     </div>
     <div class="spg" data-sp="d">
     
@@ -704,18 +752,12 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     <div class="spg" data-sp="s">
     
     <button class="sec" id="chgAuth">تغيير بيانات الدخول</button>
+    <button class="sec" id="mgrNameBtn">اسم مدير الحسابات في شاشة الدخول</button>
     <button class="sec" id="empBtn">الموظفين والصلاحيات</button><div id="empStat" style="font-size:12.5px;color:var(--mute);margin:2px 0 8px"></div>
     <label>قفل تلقائي بعد عدم الاستخدام</label>
     <select id="idleSel"><option value="0">بدون</option><option value="5">5 دقايق</option><option value="10">10 دقايق</option><option value="30">30 دقيقة</option></select>
-    </div>
-    <div class="spg" data-sp="o">
-    <h2 style="margin-top:0" id="syTitle">مزامنة OneDrive</h2>
-    <div id="syStat" style="font-size:12.5px;line-height:1.7;margin:6px 0 10px"></div>
-    <button class="sec" id="syConnect">الاتصال بحساب Microsoft</button>
-    <label style="display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px"><input type="checkbox" id="syOn" style="width:auto;margin:0"> المزامنة التلقائية</label>
-    <button class="sec" id="syNow" style="display:none">مزامنة الآن</button>
-    <button class="sec" id="syOff" style="display:none">قطع الاتصال</button>
-    <div id="syNote" style="font-size:12px;color:var(--mute);line-height:1.7;margin-top:8px"></div>
+    <label>مدة دخول المدير المؤقت (للموظف)</label>
+    <select id="elevSel"><option value="2">دقيقتين</option><option value="5">5 دقايق</option><option value="10">10 دقايق</option><option value="15">ربع ساعة</option><option value="30">نص ساعة</option></select>
     </div>
    </div>
   </div>
@@ -1722,7 +1764,7 @@ function flushSave(){
  }
  schedBackup()
 }
-if(window.__PHARMACY_TEST__)window.__pharmTest={save:save,flush:flushSave,dirty:function(){return _dirty},tries:function(){return _svTry},src:function(){return _src},corrupt:function(){return _corrupt},mirror:function(){return _mirror},data:function(){return db},setData:function(d){db=cleanDb(d);render();save()}};
+if(window.__PHARMACY_TEST__)window.__pharmTest={save:save,flush:flushSave,dirty:function(){return _dirty},tries:function(){return _svTry},src:function(){return _src},corrupt:function(){return _corrupt},mirror:function(){return _mirror},data:function(){return db},setData:function(d){db=cleanDb(d);render();save()},elev:function(){return ELEV},elevLeft:function(){return ELEV_UNTIL-Date.now()},elevTo:function(ms){ELEV_UNTIL=Date.now()+ms}};
 function calcVal(v){var s=dig(v).replace(/[×xX]/g,'*').replace(/÷/g,'/').replace(/\s+/g,''),i=0;if(!s)return NaN;
  function ex(){var r=te();while(s[i]==='+'||s[i]==='-'){var o=s[i++],t=te();r=o==='+'?r+t:r-t}return r}
  function te(){var r=fa();while(s[i]==='*'||s[i]==='/'){var o=s[i++],t=fa();r=o==='*'?r*t:r/t}return r}
@@ -2337,6 +2379,8 @@ try{auth=JSON.parse(localStorage.getItem(AK))}catch(e){}
 if(!auth||!auth.hash)auth=null;
 if(auth&&auth.emp&&!Array.isArray(auth.emps)){var oe=auth.emp;auth.emps=[{id:rnd(4),user:oe.user,name:oe.user,salt:oe.salt,hash:oe.hash,perms:{}}];delete auth.emp;try{localStorage.setItem(AK,JSON.stringify(auth))}catch(e){}}
 if(auth&&!Array.isArray(auth.emps))auth.emps=[];
+if(auth&&!auth.mname)auth.mname='مدير الحسابات';
+if(auth&&!auth.rev)auth.rev=Date.now();
 function hex(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('')}
 function rnd(n){var a=new Uint8Array(n);crypto.getRandomValues(a);return hex(a)}
 function hashPw(pw,salt){var e=new TextEncoder();return crypto.subtle.importKey('raw',e.encode(pw),'PBKDF2',false,['deriveBits']).then(function(k){return crypto.subtle.deriveBits({name:'PBKDF2',salt:e.encode(salt),iterations:100000,hash:'SHA-256'},k,256)}).then(hex)}
@@ -2345,21 +2389,117 @@ function setSess(){try{var H=ROLE==='emp'&&EMP?EMP:auth;localStorage.setItem(SK,
 function clrSess(){try{localStorage.removeItem(SK)}catch(e){}}
 function sessOk(){try{var q=JSON.parse(localStorage.getItem(SK));if(!auth||!q)return false;if(q.u===auth.user&&q.h===auth.hash){ROLE='own';EMP=null;return true}var em=(auth.emps||[]).find(function(x){return x.user===q.u&&x.hash===q.h});if(em){ROLE='emp';EMP=em;return true}return false}catch(e){return false}}
 function lastUser(){try{return localStorage.getItem(UK)||''}catch(e){return ''}}
-function saveAuth(){try{localStorage.setItem(AK,JSON.stringify(auth))}catch(e){}setSess()}
+function saveAuth(){try{auth.rev=Date.now();localStorage.setItem(AK,JSON.stringify(auth))}catch(e){}setSess();try{usersPush(true)}catch(e){}}
+/* ---- users ride in the data file, so every device shows the same people ---- */
+function usersSnap(){
+ var a=auth||{};
+ return {rev:+a.rev||0,mname:a.mname||'مدير الحسابات',
+  manager:{user:a.user||'',name:a.mname||'مدير الحسابات',salt:a.salt||'',hash:a.hash||''},
+  rs:a.rs||'',rh:a.rh||'',
+  emps:((a.emps)||[]).map(function(e){return {id:e.id,user:e.user,name:e.name||e.user,salt:e.salt,hash:e.hash,role:'emp',perms:e.perms||{}}})};
+}
+function usersPush(force){
+ if(!auth)return;
+ var s=usersSnap();
+ if(!force&&db&&db.users&&JSON.stringify(db.users)===JSON.stringify(s))return;
+ try{db.users=s;save()}catch(e){}
+}
+function usersAdopt(){
+ if(!db||!db.users||!db.users.manager||!db.users.manager.hash)return false;
+ var r=+db.users.rev||0;
+ if(auth&&r<=(+auth.rev||0))return false;
+ var m=db.users.manager,old=auth||{};
+ auth={user:m.user,salt:m.salt,hash:m.hash,rev:r,mname:db.users.mname||m.name||'مدير الحسابات',
+  rs:db.users.rs||old.rs||'',rh:db.users.rh||old.rh||'',
+  emps:(db.users.emps||[]).map(function(e){return {id:e.id,user:e.user,name:e.name||e.user,salt:e.salt,hash:e.hash,perms:e.perms||{}}})};
+ try{localStorage.setItem(AK,JSON.stringify(auth))}catch(e){}
+ /* an employee removed on another device must not keep working here */
+ try{if(ROLE==='emp'&&EMP&&!(auth.emps||[]).some(function(x){return x.id===EMP.id})){EMP=null;ROLE='own';clrSess();showLock('login')}}catch(e){}
+ return true;
+}
 var PERMS=[['tx','تسجيل فواتير ودفع ومرتجعات (وإدخال سريع)'],['edit','تعديل الحركات'],['del','حذف الحركات'],['acc','إضافة موردين وتعديل بيانات الحسابات'],['delacc','حذف الحسابات']],PSHORT={tx:'تسجيل حركات',edit:'تعديل',del:'حذف حركات',acc:'إضافة/تعديل حسابات',delacc:'حذف حسابات'};
-function can(k){return ROLE!=='emp'||!!(EMP&&EMP.perms&&EMP.perms[k])}
-function deny(){notify('مفيش عندك صلاحية للعملية دي. اطلب من صاحب الصيدلية يديك الصلاحية.')}
+function can(k){return ROLE!=='emp'||ELEV||!!(EMP&&EMP.perms&&EMP.perms[k])}
+function deny(){notify('مفيش عندك صلاحية للعملية دي. اطلب من مدير الحسابات يديك الصلاحية.')}
 function empName(){return EMP?(EMP.name||EMP.user):''}
+/* ---- temporary manager override: the employee stays the employee, only the rights change ---- */
+var ELEV=false,ELEV_UNTIL=0,ELEV_TMR=null,ELEV_TRY=0,ELEV_LOCK=0;
+function elevMin(){try{var v=parseInt(localStorage.getItem('pharmacy-elev-min'),10);if(v>=2&&v<=30)return v}catch(e){}return 5}
+function elevLeft(){var t=Math.max(0,ELEV_UNTIL-Date.now()),s=Math.ceil(t/1000);return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
+function elevPaint(){var l=document.getElementById('elevLeft');if(l)l.textContent=elevLeft()}
+function elevEnd(auto){
+ if(!ELEV)return;
+ ELEV=false;ELEV_UNTIL=0;if(ELEV_TMR){clearInterval(ELEV_TMR);ELEV_TMR=null}
+ /* nothing half-done: an open dialog is closed rather than left for someone without the rights */
+ try{if(dlgEl&&dlgEl.style.display==='flex')dclose()}catch(e){}
+ try{sp.style.display='none'}catch(e){}
+ try{alp.style.display='none'}catch(e){}
+ applyPerms();
+ try{lg('انتهاء دخول المدير',empName(),auto?'انتهت المدة':'إنهاء يدوي')}catch(e){}
+ try{toast(auto?'انتهت مدة دخول المدير - رجعت لصلاحياتك':'تم إنهاء دخول المدير')}catch(e){}
+}
+function elevStart(){
+ ELEV=true;ELEV_UNTIL=Date.now()+elevMin()*60000;
+ if(ELEV_TMR)clearInterval(ELEV_TMR);
+ ELEV_TMR=setInterval(function(){if(!ELEV)return;elevPaint();if(Date.now()>=ELEV_UNTIL)elevEnd(true)},1000);
+ applyPerms();elevPaint();
+ try{lg('دخول مدير مؤقت',empName(),elevMin()+' دقيقة')}catch(e){}
+ toast('دخلت كمدير لمدة '+elevMin()+' دقايق');
+}
+function elevAsk(){
+ if(ROLE!=='emp'||ELEV)return;
+ if(Date.now()<ELEV_LOCK){notify('محاولات غلط كتير. استنى '+Math.ceil((ELEV_LOCK-Date.now())/1000)+' ثانية');return}
+ sp.style.display='none';
+ dlg('دخول المدير بكلمة السر',
+  '<p style="line-height:1.9;margin:0 0 10px">اكتب كلمة سر مدير الحسابات. هتاخد صلاحياته لمدة <b class="num">'+elevMin()+'</b> دقيقة، والاسم فوق هيفضل اسمك، وبعد المدة ترجع لصلاحياتك لوحدك.</p>'+
+  '<label>كلمة سر المدير</label><input id="elvP" type="password" autocomplete="current-password"><div id="elvErr" style="color:var(--red);font-size:13px;min-height:20px"></div>',
+  [['إلغاء'],['دخول','',function(){
+    var p=document.getElementById('elvP').value,er=document.getElementById('elvErr');
+    if(!p){er.textContent='اكتب كلمة السر';return false}
+    hashPw(p,auth.salt).then(function(h){
+      if(h===auth.hash){ELEV_TRY=0;dclose();elevStart()}
+      else{ELEV_TRY++;if(ELEV_TRY>=5){ELEV_TRY=0;ELEV_LOCK=Date.now()+30000}er.textContent='كلمة السر غلط'}
+    }).catch(function(){er.textContent='تعذر التحقق'});
+    return false;
+  }]]);
+ var f=document.getElementById('elvP');if(f)f.focus();
+}
 function permTxt(e){var P=(e&&e.perms)||{},l=PERMS.filter(function(x){return P[x[0]]}).map(function(x){return PSHORT[x[0]]});return l.length?'رؤية + '+l.join('، '):'رؤية فقط (من غير تعديل)'}
 function applyPerms(){var b=document.body;['tx','edit','del','acc','delacc'].forEach(function(k){b.classList.toggle('p-no'+k,!can(k))});
+ b.classList.toggle('isemp',ROLE==='emp'&&!ELEV);b.classList.toggle('elev',!!ELEV);
  var c=document.getElementById('usrChip');if(!c)return;if(!auth){c.style.display='none';return}c.style.display='';
- c.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>'+(ROLE==='emp'?esc(empName()):'المدير')+'</span>';
- c.title=ROLE==='emp'?'الموظف: '+empName()+' — '+permTxt(EMP):'المدير: '+auth.user}
-function unlock(){lockEl.style.display='none';document.body.classList.remove('locked');document.body.classList.toggle('isemp',ROLE==='emp');applyPerms();if(ROLE==='emp'){var vb=sp.querySelector('[data-st="v"]');if(vb)vb.click();setTimeout(function(){toast('أهلًا '+empName()+' — '+permTxt(EMP))},300)}render();idleReset();setTimeout(newCheck,900);try{if(!localStorage.getItem('pharmacy-tour-v1'))setTimeout(tourStart,700)}catch(e){}try{syncStart()}catch(e){}}
+ c.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>'+(ROLE==='emp'?esc(empName()):esc(auth&&auth.mname?auth.mname:'مدير الحسابات'))+'</span>';
+ c.title=ROLE==='emp'?'الموظف: '+empName()+' — '+permTxt(EMP):'مدير الحسابات: '+auth.user}
+function unlock(){lockEl.style.display='none';document.body.classList.remove('locked');ELEV=false;ELEV_UNTIL=0;if(ELEV_TMR){clearInterval(ELEV_TMR);ELEV_TMR=null};document.body.classList.toggle('isemp',ROLE==='emp');applyPerms();if(ROLE==='emp'){var vb=sp.querySelector('[data-st="v"]');if(vb)vb.click();setTimeout(function(){toast('أهلًا '+empName()+' — '+permTxt(EMP))},300)}render();idleReset();setTimeout(newCheck,900);try{if(!localStorage.getItem('pharmacy-tour-v1'))setTimeout(tourStart,700)}catch(e){}try{syncStart()}catch(e){}}
+var PK=null;
+function userList(){
+ var L=[];
+ if(auth)L.push({k:'own',name:auth.mname||'مدير الحسابات',role:'مدير الحسابات',user:auth.user,ini:'م',mgr:1});
+ ((auth&&auth.emps)||[]).forEach(function(e){var nm=String(e.name||e.user||'؟').trim();L.push({k:e.id,name:nm,role:'موظف',user:e.user,ini:nm.charAt(0),mgr:0})});
+ return L;
+}
+function renderPick(){
+ var last=lastUser(),L=userList();
+ var h='<div class="card box upick"><div class="ulogo">+</div><h1>حسابات الصيدلية</h1><p class="usub">اختار مين داخل على البرنامج</p><div class="ulist">';
+ L.forEach(function(u){
+  var sub=u.mgr?(u.name===u.role?'<span class="en">'+esc(u.user)+'</span>':esc(u.role))
+                :esc(u.role)+' · <span class="en">'+esc(u.user)+'</span>';
+  h+='<button class="urow'+(u.user===last?' last':'')+'" data-pick="'+esc(u.k)+'"><span class="uav'+(u.mgr?' mgr':'')+'">'+esc(u.ini)+'</span><span class="utx"><b>'+esc(u.name)+'</b><small>'+sub+'</small></span><span class="uch">‹</span></button>'});
+ h+='</div><div class="err" id="lerr"></div><button class="sec ulink" id="lusef">الدخول باسم مستخدم بدل القائمة</button></div>';
+ lockEl.innerHTML=h;lockEl.dataset.mode='pick';lockEl.style.display='flex';document.body.classList.add('locked');
+}
+function renderPw(){
+ var u=userList().filter(function(x){return x.k===PK})[0];if(!u){PK=null;return renderPick()}
+ lockEl.innerHTML='<div class="card box"><h1>حسابات الصيدلية</h1><div class="pwho"><span class="uav'+(u.mgr?' mgr':'')+'">'+esc(u.ini)+'</span><span class="utx"><b>'+esc(u.name)+'</b><small>'+esc(u.role)+'</small></span></div><label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password"><div class="err" id="lerr"></div><div class="row"><button id="lgo" style="flex:1">دخول</button><button class="sec" id="lbk" style="flex:0 0 auto">رجوع</button></div>'+(u.mgr&&auth?'<button class="sec ulink" id="lrec">نسيت كلمة السر؟</button>':'')+'</div>';
+ lockEl.dataset.mode='pw';lockEl.style.display='flex';document.body.classList.add('locked');
+ var f=document.getElementById('lp');if(f)f.focus();
+}
 function showLock(mode){
  try{syncStop()}catch(e){}
- var F={login:['u','p'],setup:['u','p','p2'],recover:['c','u','p','p2'],change:['o','u','p','p2']},
- T={login:'تسجيل الدخول',setup:'إنشاء حساب الدخول (أول مرة)',recover:'استعادة الحساب بكود الاستعادة',change:'تغيير بيانات الدخول'},
+ try{if(ELEV)elevEnd(false)}catch(e){}
+ if(mode==='login'){PK=null;renderPick();return}
+ if(mode==='pw'){renderPw();return}
+ var F={uname:['u','p'],setup:['u','p','p2'],recover:['c','u','p','p2'],change:['o','u','p','p2']},
+ T={uname:'تسجيل الدخول',setup:'إنشاء حساب الدخول (أول مرة)',recover:'استعادة الحساب بكود الاستعادة',change:'تغيير بيانات الدخول'},
  nw=mode==='recover'||mode==='change',
  L={u:nw?'اسم المستخدم الجديد':'اسم المستخدم',p:nw?'كلمة السر الجديدة':'كلمة السر',p2:'تأكيد كلمة السر',c:'كود الاستعادة',o:'كلمة السر الحالية'};
  var h='<div class="card box"><h1>حسابات الصيدلية</h1><h2>'+T[mode]+'</h2>';
@@ -2368,17 +2508,25 @@ function showLock(mode){
    NM=k==='u'?'username':(k==='p'||k==='o')?'password':'f_'+k,
    val=k==='u'?((auth&&auth.user)||lastUser()):'';
   h+='<label>'+L[k]+'</label><input id="l'+k+'" name="'+NM+'"'+(k==='c'?' class="en"':'')+' type="'+(pw?'password':'text')+'" autocomplete="'+AC[k]+'" value="'+esc(val)+'">'});
- h+='<div class="err" id="lerr"></div><div class="row"><button id="lgo" style="flex:1">'+(mode==='login'?'دخول':'حفظ')+'</button>';
- if(mode==='login'&&auth)h+='<button class="sec" id="lrec">نسيت كلمة السر؟</button>';
+ h+='<div class="err" id="lerr"></div><div class="row"><button id="lgo" style="flex:1">'+(mode==='uname'?'دخول':'حفظ')+'</button>';
+ if(mode==='uname'&&auth)h+='<button class="sec" id="lrec">نسيت كلمة السر؟</button>';
+ if(mode==='uname')h+='<button class="sec" id="lbk">رجوع للقائمة</button>';
  if(mode==='recover')h+='<button class="sec" id="lbk">رجوع</button>';
  if(mode==='change')h+='<button class="sec" id="lcan">إلغاء</button>';
  lockEl.innerHTML=h+'</div></div>';lockEl.dataset.mode=mode;lockEl.style.display='flex';document.body.classList.add('locked');
- var f=lockEl.querySelector(mode==='login'?'#lp':'input');if(f)f.focus();
+ var f=lockEl.querySelector(mode==='uname'?'#lp':'input');if(f)f.focus();
 }
 function submitLock(){
  var mode=lockEl.dataset.mode,v=function(k){var e=document.getElementById('l'+k);return e?e.value:''},err=function(m){document.getElementById('lerr').textContent=m};
  if(!(window.crypto&&crypto.subtle)){err('البرنامج مش قادر يستخدم التشفير هنا');return}
- if(mode==='login'){
+ if(mode==='pw'){
+  var w0=lockUntil-Date.now();if(w0>0){err('محاولات غلط كتير. استنى '+waitTxt(w0));return}
+  var p0=v('p');if(!p0){err('اكتب كلمة السر');return}
+  var okP=function(r){ROLE=r;if(r==='own')EMP=null;tries=0;lockN=0;lockUntil=0;lkSave();setSess();unlock()},badP=function(){badTry();err('كلمة السر غلط')};
+  var em0=PK==='own'?null:((auth.emps||[]).filter(function(x){return x.id===PK})[0]),tgt0=PK==='own'?auth:em0;
+  if(!tgt0||!tgt0.hash){err('الحساب ده مش موجود. ارجع واختار تاني');return}
+  hashPw(p0,tgt0.salt).then(function(h0){if(h0===tgt0.hash){if(PK==='own')okP('own');else{EMP=em0;okP('emp')}}else badP()}).catch(function(){err('تعذر التحقق')});return}
+ if(mode==='uname'){
   var w=lockUntil-Date.now();if(w>0){err('محاولات غلط كتير. استنى '+waitTxt(w));return}
   var uu=v('u').trim(),okL=function(r){ROLE=r;if(r==='own')EMP=null;tries=0;lockN=0;lockUntil=0;lkSave();setSess();unlock()},badL=function(){badTry();err('اسم المستخدم أو كلمة السر غلط')};
   hashPw(v('p'),auth.salt).then(function(h){if(uu===auth.user&&h===auth.hash){okL('own');return}var em=(auth.emps||[]).find(function(x){return x.user===uu});if(em)return hashPw(v('p'),em.salt).then(function(h2){if(h2===em.hash){EMP=em;okL('emp')}else badL()});badL()}).catch(function(){err('تعذر التحقق')});return}
@@ -2395,10 +2543,24 @@ function submitLock(){
  .then(function(){if(rc)lockEl.innerHTML='<div class="card box"><h1>تم إنشاء الحساب</h1><p>احتفظ بكود الاستعادة ده في مكان آمن (اكتبه أو صوّره). هتحتاجه لو نسيت كلمة السر:</p><h1 class="en" style="text-align:center;letter-spacing:2px">'+rc.slice(0,5)+'-'+rc.slice(5)+'</h1><button id="lok" style="width:100%">تم، دخول البرنامج</button></div>';else unlock()})
  .catch(function(x){if(x==='old'||x==='code')badTry();err(x==='old'?'كلمة السر الحالية غلط':x==='code'?'كود الاستعادة غلط':'تعذر الحفظ')});
 }
-lockEl.onclick=function(e){var i=e.target.id;
- if(i==='lgo')submitLock();else if(i==='lrec')showLock('recover');else if(i==='lbk')showLock('login');else if(i==='lcan'||i==='lok')unlock()};
-lockEl.onkeydown=function(e){if(e.key==='Enter'){var b=document.getElementById('lgo')||document.getElementById('lok');if(b)b.click()}};
+lockEl.onclick=function(e){
+ var pk=e.target.closest?e.target.closest('[data-pick]'):null;
+ if(pk){PK=pk.getAttribute('data-pick');renderPw();return}
+ var i=e.target.id;
+ if(i==='lgo')submitLock();
+ else if(i==='lusef')showLock('uname');
+ else if(i==='lrec')showLock('recover');
+ else if(i==='lbk'){if(lockEl.dataset.mode==='change')showLock('login');else{PK=null;renderPick()}}
+ else if(i==='lcan'||i==='lok')unlock()};
+lockEl.onkeydown=function(e){
+ if(e.key==='Enter'){var b=document.getElementById('lgo')||document.getElementById('lok');if(b){e.preventDefault();b.click()}}
+ else if(e.key==='Escape'&&lockEl.dataset.mode==='pw'){PK=null;renderPick()}};
 document.getElementById('chgAuth').onclick=function(){if(ROLE==='emp')return;document.getElementById('setPanel').style.display='none';showLock('change')};
+document.getElementById('mgrNameBtn').onclick=function(){if(ROLE==='emp')return;
+ sp.style.display='none';
+ dlg('اسم مدير الحسابات','<label>الاسم اللي يظهر في شاشة الدخول</label><input id="mnN" value="'+esc(auth.mname||'مدير الحسابات')+'"><div style="color:var(--mute);font-size:12.5px;margin-top:6px">لو سيبته «مدير الحسابات» هيظهر كده في قايمة الدخول. لو كتبت اسمك، الاسم يظهر وتحته «مدير الحسابات».</div>',
+  [['إلغاء'],['حفظ','',function(){var n=document.getElementById('mnN').value.trim()||'مدير الحسابات';auth.mname=n;saveAuth();applyPerms();lg('اسم مدير الحسابات','',n);toast('تم الحفظ')}]]);
+ document.getElementById('mnN').focus()};
 var SDK='pharmacy-noside-v2',sideOff=true;
 try{var sv=localStorage.getItem(SDK);if(sv!==null)sideOff=sv==='1'}catch(e){}
 function applySide(){document.body.classList.toggle('noside',sideOff);var b=document.getElementById('sideBtn');if(b)b.classList.toggle('on',!sideOff)}
@@ -2419,7 +2581,7 @@ var alp=document.getElementById('alPanel'),alb=document.getElementById('alBtn');
 alb.onclick=function(e){e.stopPropagation();sp.style.display='none';alp.style.display=alp.style.display==='block'?'none':'block'};
 alp.onclick=function(e){
  var sn=e.target.closest('[data-sn]');
- if(sn){e.stopPropagation();var q=(db.snooze=db.snooze||{}),td=today();Object.keys(q).forEach(function(k){if(q[k].until<td)delete q[k]});q[sn.dataset.sn]={until:addDays(td,3),amt:parseFloat(sn.dataset.amt)||0};lg('تأجيل تنبيه',sn.dataset.nm||'','3 أيام');save();renderAlerts();return}
+ if(sn){e.stopPropagation();var q=(db.snooze=db.snooze||{});q[sn.dataset.sn]={amt:parseFloat(sn.dataset.amt)||0};lg('إلغاء تنبيه',sn.dataset.nm||'','');save();renderAlerts();return}
  if(e.target.closest('[data-snclr]')){e.stopPropagation();db.snooze={};save();renderAlerts();return}
  if(e.target.closest('[data-alb]')){e.stopPropagation();alp.style.display='none';if(ROLE==='emp')return;sp.style.display='block';var bt=sp.querySelector('[data-st="b"]');if(bt)bt.click();return}
  var r=e.target.closest('[data-al]');if(!r)return;alp.style.display='none';selAcc(r.dataset.al);from=to='';tab='st';editId=null;render()};
@@ -2560,13 +2722,15 @@ function alertData(){var td=today(),lt=[],sn=[],S=db.snooze||{},hid=0;
   if(g.arrears>0)lt.push({k:'L'+a.id,id:a.id,name:a.name,amt:g.arrears});
   g.weeks.forEach(function(w){if(!w.open&&w.st==='cur'&&w.rem>0){var dd=Math.round((pd(w.due)-pd(td))/864e5);if(dd<=2){soon+=w.rem;mn=Math.min(mn,dd)}}});
   if(soon>0)sn.push({k:'S'+a.id,id:a.id,name:a.name,amt:soon,days:mn})});
- var vis=function(x){var q=S[x.k];if(q&&q.until>=td&&x.amt<=q.amt+0.005){hid++;return false}return true};
+ /* a cancelled alert stays away until the money it was pinned at grows; old 3-day snoozes expire as before */
+ Object.keys(S).forEach(function(k){if(S[k]&&S[k].until&&S[k].until<td)delete S[k]});
+ var vis=function(x){var q=S[x.k];if(q&&x.amt<=q.amt+0.005){hid++;return false}return true};
  lt=lt.filter(vis);sn=sn.filter(vis);
  lt.sort(function(x,y){return y.amt-x.amt});sn.sort(function(x,y){return x.days-y.days||y.amt-x.amt});
  var sum=function(l){return l.reduce(function(r,x){return r+x.amt},0)};
  return{lt:lt,sn:sn,a1:sum(lt),a2:sum(sn),hid:hid,bk:ROLE==='emp'?null:bkAlert()}}
 function alLbl(d){return d<=0?'اليوم':d===1?'غدًا':'بعد يومين'}
-function alRows(l,soon){return l.map(function(x){return '<div class="alRow" data-al="'+x.id+'"><span>'+esc(x.name)+(soon?' <small>('+alLbl(x.days)+')</small>':'')+'</span><span style="display:flex;gap:8px;align-items:center"><b>'+fmt(x.amt)+'</b>'+(ROLE==='emp'?'':'<button class="sn" data-sn="'+x.k+'" data-amt="'+x.amt+'" data-nm="'+esc(x.name)+'" title="إخفاء التنبيه 3 أيام">تأجيل</button>')+'</span></div>'}).join('')}
+function alRows(l,soon){return l.map(function(x){return '<div class="alRow" data-al="'+x.id+'"><span>'+esc(x.name)+(soon?' <small>('+alLbl(x.days)+')</small>':'')+'</span><span style="display:flex;gap:8px;align-items:center"><b>'+fmt(x.amt)+'</b>'+(ROLE==='emp'?'':'<button class="sn" data-sn="'+x.k+'" data-amt="'+x.amt+'" data-nm="'+esc(x.name)+'" title="إلغاء التنبيه: مش هيرجع تاني لوحده، إلا لو المتأخرات زادت عن الرقم اللي عليه">إلغاء التنبيه</button>')+'</span></div>'}).join('')}
 function renderAlerts(){var b=document.getElementById('alBtn'),bd=document.getElementById('alBadge'),pn=document.getElementById('alPanel');if(!b||!pn)return;
  var d=alertData(),n=d.lt.length+d.sn.length+(d.bk?1:0);
  bd.textContent=n;bd.style.display=n?'block':'none';b.classList.toggle('has',n>0);
@@ -2574,7 +2738,7 @@ function renderAlerts(){var b=document.getElementById('alBtn'),bd=document.getEl
   +(d.sn.length?'<div class="alSec a"><div class="alT"><span>مستحق للموردين قريبًا</span><span>'+fmt(d.a2)+'</span></div>'+alRows(d.sn,true)+'</div>':'')
   +(d.bk?'<div class="alSec a" data-alb="1" style="cursor:pointer"><div class="alT"><span>نسخة احتياطية</span></div><div style="font-size:13px;margin-top:2px">'+esc(d.bk)+' اضغط لفتح إعدادات النسخ.</div></div>':'')
   +(!n?'<div class="alSec g"><div class="alT">لا توجد متأخرات للموردين ولا مواعيد قريبة ✓</div></div>':'')
-  +(d.hid?'<div class="alFoot"><span>'+d.hid+' تنبيه مؤجل</span>'+(ROLE==='emp'?'':'<button data-snclr="1">إظهارها</button>')+'</div>':'')}
+  +(d.hid?'<div class="alFoot"><span>'+d.hid+' تنبيه ملغي</span>'+(ROLE==='emp'?'':'<button data-snclr="1">رجّعها</button>')+'</div>':'')}
 /* ---- print / pdf / whatsapp / paper ---- */
 var PK='pharmacy-paper-v1',paper='A4';try{paper=localStorage.getItem(PK)||'A4'}catch(e){}
 /* printed report tables: the page box is the limit, so the table never gets wider than the paper and long
@@ -2685,13 +2849,19 @@ function idleReset(){clearTimeout(idleT);if(!idleMin||!auth||document.body.class
  idleT=setTimeout(function(){if(document.body.classList.contains('locked'))return;clrSess();sp.style.display='none';alp.style.display='none';dclose();showLock('login')},idleMin*60000)}
 function idleBump(){var n=Date.now();if(n-idleLast<1000)return;idleLast=n;idleReset()}
 ['mousemove','keydown','click','touchstart','wheel'].forEach(function(ev){document.addEventListener(ev,idleBump,{passive:true,capture:true})});
+document.getElementById('elevBtn').onclick=function(e){e.stopPropagation();elevAsk()};
+document.getElementById('elevOff').onclick=function(e){e.stopPropagation();elevEnd(false)};
+var elv=document.getElementById('elevSel');
+if(elv){elv.value=String(elevMin());if(elv.value!==String(elevMin()))elv.value='5';
+ elv.onchange=function(){var v=parseInt(elv.value,10);if(v>=2&&v<=30){try{localStorage.setItem('pharmacy-elev-min',String(v))}catch(e){}toast('مدة دخول المدير: '+v+' دقايق')}}}
 var idl=document.getElementById('idleSel');idl.value=String(idleMin);if(idl.value!==String(idleMin))idl.value='10';
 idl.onchange=function(){idleMin=parseInt(idl.value,10)||0;try{localStorage.setItem(IK,String(idleMin))}catch(e){}idleReset()};
 var ppr=document.getElementById('paper');ppr.onchange=function(){paper=ppr.value;try{localStorage.setItem(PK,paper)}catch(e){}applyPaper()};applyPaper();
 document.getElementById('expLedger').onclick=function(){sp.style.display='none';expLedgerXlsx()};
 document.getElementById('expLedgerCsv').onclick=function(){sp.style.display='none';expLedger()};
 
-var PALS=[['teal','تيل طبي','#0a7c6e','#12a08e'],['blue','أزرق مؤسسي','#1d5fb8','#2f7de0'],['violet','بنفسجي','#6d3fc4','#8a5ae0'],['green','أخضر طبيعي','#2f7d32','#43a047'],['slate','رمادي فحمي','#3b4a5e','#566a85']];
+var PALS=[['teal','تيل طبي','#0a7c6e','#12a08e'],['blue','أزرق مؤسسي','#1d5fb8','#2f7de0'],['violet','بنفسجي','#6d3fc4','#8a5ae0'],['green','أخضر طبيعي','#2f7d32','#43a047'],['slate','رمادي فحمي','#3b4a5e','#566a85'],
+ ['berry','توتي','#9c1f7a','#c02a97'],['amber','كهرماني','#8a5206','#b06d0d'],['olive','زيتوني','#4f6120','#6a8029']];
 function curPal(){var p='teal';try{p=localStorage.getItem('pharmacy-pal-v1')||'teal'}catch(e){}return PALS.some(function(x){return x[0]===p})?p:'teal'}
 function palSync(){var c=curPal();document.querySelectorAll('#palG button').forEach(function(b){b.classList.toggle('on',b.dataset.pal===c)})}
 function setPal(k){var r=document.documentElement;if(k==='teal')r.removeAttribute('data-pal');else r.setAttribute('data-pal',k);try{localStorage.setItem('pharmacy-pal-v1',k)}catch(e){}palSync()}
@@ -2767,7 +2937,7 @@ var TOUR=[
  ['#modeSeg','مختصر أو كل التفاصيل','مختصر بيوري الأساسيات. كل التفاصيل بتضيف أرقام الشهر والرسوم وباقي أعمدة الجدول.'],
  ['#nbDay','حركة يوم','كل الفواتير والدفع والمرتجعات اللي اتسجلت في يوم معين.'],
  ['#alBtn','التنبيهات','هنا بيظهر الموردين المتأخرين واللي ميعاد دفعهم قرّب.'],
- ['#setBtn','الإعدادات','المظهر والنسخ الاحتياطي والمزامنة مع OneDrive والطباعة وتغيير كلمة السر.'],
+ ['#setBtn','الإعدادات','المظهر، والمزامنة والنسخ الاحتياطي، والبيانات، والطباعة، والأمان (الموظفين وكلمة السر).'],
  ['#sideBtn','قائمة الحسابات','لو عايز تشوف كل الحسابات على جنب وأنت جوه حساب، اضغط هنا.'],
  ['#helpBtn','المساعدة','من هنا تلاقي الجولات، واختصارات الكيبورد، ودليل الاستخدام.']];
 var tourI=0,tourL=[],tourEl=document.createElement('div');tourEl.id='tour';tourEl.className='np';document.documentElement.appendChild(tourEl);
@@ -2812,7 +2982,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='6',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='7',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -2861,10 +3031,18 @@ function showHelp(){dlg('المساعدة','<div class="hlist"><button class="se
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'7',items:[
+  'تسجيل الدخول بقى اختيار: تختار مدير الحسابات أو الموظف من قايمة، وكل واحد بكلمة السر بتاعته. الموظف بيشوف بس، والصلاحيات بتتحدد لكل واحد من الإعدادات ← الأمان.',
+  'دخول المدير المؤقت: الموظف يقدر يدخل بكلمة سر مدير الحسابات من زرار المفتاح فوق، فياخد كل صلاحياته لمدة 5 دقايق (المدة تتظبط من الإعدادات ← الأمان)، واسمه بيفضل زي ما هو، وبعد المدة يرجع لصلاحياته لوحده.',
+  'التنبيهات بقت تتلغي بدل ما تتأجل: لما تلغي تنبيه مش بيرجع تاني لوحده، إلا لو المتأخرات زادت عن الرقم اللي كان عليه. وفي آخر القايمة زرار يرجّع اللي الغيته.',
+  'ألوان جديدة للبرنامج: توتي، كهرماني، وزيتوني، غير التيل والأزرق والبنفسجي والأخضر والرمادي - فاتح وداكن.',
+  'المزامنة والنسخ الاحتياطي بقوا تبويب واحد في الإعدادات بدل تبويبين.',
+  'شاشة التحميل بقت تظهر ثانية على الأقل، ومش بتأخر البرنامج أكتر من كده.',
+  'قايمة الموظفين بقت بتتزامن بين الكمبيوتر والموبايل مع باقي البيانات.']},
  {v:'6',items:[
-  'مزامنة مع OneDrive: البيانات بتتحفظ في ملف واحد جوه OneDrive، وأي حركة تتسجل على الموبايل بتظهر على الكمبيوتر والعكس.',
-  'المزامنة اختيارية ومقفولة لحد ما توصل حساب Microsoft من الإعدادات ← OneDrive. لو مقفولة، البرنامج بيشتغل زي ما هو بالظبط.',
-  'تسجيل الدخول بحساب Microsoft من غير أي كلمة سر محفوظة جوه البرنامج (PKCE)، وعلى الكمبيوتر التوكن نفسه مابيدخلش الشاشة.',
+  'مزامنة مع Google Drive: البيانات بتتحفظ في ملف واحد جوه Google Drive في مجلد «حسابات الصيدلية»، وأي حركة تتسجل على الموبايل بتظهر على الكمبيوتر والعكس.',
+  'المزامنة اختيارية ومقفولة لحد ما توصل حساب Google من الإعدادات ← المزامنة والنسخ. لو مقفولة، البرنامج بيشتغل زي ما هو بالظبط، ومن غير أي نت.',
+  'تسجيل الدخول بحساب Google من غير أي كلمة سر محفوظة جوه البرنامج (PKCE)، وعلى الكمبيوتر التوكن نفسه مابيدخلش الشاشة.',
   'لو الجهازين سجلوا في نفس الوقت، مفيش حاجة بتضيع: نسخة الجهاز التاني بتتحفظ في ملف منفصل جنب ملف البيانات، والبرنامج بيقولك أنهي نسخة اللي شغالة.',
   'لو النت قطع، البرنامج بيكمل شغل عادي على النسخة اللي على الجهاز، وبيزامن أول ما النت يرجع.']},
  {v:'5',items:[
@@ -2876,7 +3054,7 @@ var VERS=[
   'حفظ PDF بقى الزرار الأساسي في كل الصفحات. من السهم جنبه تقدر تطبع على طابعة أو تستخدم اختيارات التصدير الموجودة.',
   'تصدير Excel بقى ملف xlsx حقيقي: عنوان عريض وثابت فوق، وعرض أعمدة مظبوط، واتجاه الورقة من اليمين للشمال، والأرقام بصيغة رقمية بقرشين. والـCSV لسه موجود كخيار تاني.']},
  {v:'4',items:[
-  'الشكل بقى أنضف وأهدى: لون أساسي واحد بس (الأخضر) بدل ألوان كتير متزاحمة، والأحمر بقى للحاجات اللي محتاجة تصرف فعلًا زي المتأخرات، والباقي رمادي هادي.',
+  'الشكل بقى أنضف وأهدى: لون أساسي واحد بس بدل ألوان كتير متزاحمة، والأحمر بقى للحاجات اللي محتاجة تصرف فعلًا زي المتأخرات، والباقي رمادي هادي.',
   'الأرقام بقى ليها ترتيب واضح: إجمالي اللي عليك بقى أكبر رقم في الصفحة، وباقي الكروت أصغر وأهدى منه.',
   'الأرقام في الجداول بقت كلها بقرشين (1250.00) ومتراصة تحت بعضها، فتقدر تقارن الأعمدة بسرعة من غير ما تحسب.',
   'الجداول بقت أهدى: خطوط رفيعة بين السطور بدل مربعات حوالين كل خانة، والسطور أوسع شوية لقراءة أسهل.',
@@ -2889,7 +3067,7 @@ var VERS=[
  {v:'3',items:[
   'حجم الشاشة: البرنامج مابقاش يكبّر نفسه فوق 100% أبدًا، وعلى شاشة 1366×768 بيشتغل على 90% تلقائي عشان تشوف أكبر قدر من الشغل في نفس الشاشة، وفيه زراير + و - لو حد عايز أصغر أو أكبر.',
   'النسخ الاحتياطي بقى ملف لكل عملية باسم فيه التاريخ والساعة، ومش بيكتب فوق أي نسخة موجودة، وبيحتفظ بآخر 60 نسخة. يعني النسخة اللي بتتعمل قبل «إقفال سنة» أو قبل «استرجاع نسخة» بقت تفضل موجودة.',
-  'لو الحفظ على الجهاز فشل (أنتي فيرس أو OneDrive ماسك الملف)، البرنامج بيعيد المحاولة لوحده، والبيانات تفضل معلّمة إنها مش محفوظة لحد ما تتكتب فعلاً.',
+  'لو الحفظ على الجهاز فشل (أنتي فيرس أو برنامج نسخ ماسك الملف)، البرنامج بيعيد المحاولة لوحده، والبيانات تفضل معلّمة إنها مش محفوظة لحد ما تتكتب فعلاً.',
   'لو البرنامج فتح نسخة أقدم من بياناتك، هيطلع شريط أحمر فوق بيقولك أي نسخة اتفتحت واسم الملف التالف لو موجود، عشان تراجع الأرقام قبل ما تدخل أي حاجة.']},
  {v:'2',items:[
   'حجم البرنامج اتظبط على شاشة 1024×768 (100%)، وعلى شاشة 1920×1080 بيتكبّر لوحده بنفس النسبة. كل الصفحات بنفس العرض ومن غير شريط تمرير أفقي.',
@@ -2902,7 +3080,26 @@ var VERS=[
   'عدد الحسابات ظاهر في صفحة «حسابات أخرى».',
   'قائمة «إيه الجديد» بقت بتعرض تعديلات كل إصدار. الإصدار بقى 2، وتعديلات الإصدار القديم (33) بقت الإصدار 1.']},
  {v:'1',items:['صفحة الحساب بقت أبسط: 3 كروت، وزرار واحد للطباعة والتصدير.','بيانات المورد: تليفون، ومندوب، وملاحظة، وإرسال الكشف واتساب على طول.','مدة سداد خاصة لكل مورد (أسبوع، أسبوعين، ...).','طريقة الدفع: كاش أو شيك أو تحويل، وتنبيه قبل ميعاد صرف الشيك.','«تراجع» بعد أي تعديل.','حساب للموظف يسجّل الحركات بس من غير حذف ولا تعديل.','استرجاع من النسخ التلقائية، واستيراد موردين من Excel.','تقرير المدفوعات أو الفواتير خلال فترة.','لوجو الصيدلية في الطباعة.','إقفال السنة وأرشيف السنين.','دليل استخدام، واختصارات الكيبورد، وجولة لصفحة الحساب من زرار (؟).']}];
-function showNew(){dlg('قائمة إيه الجديد','<div style="color:var(--mute);font-size:13px">الإصدار الحالي: <b class="num">'+esc(APPV)+'</b></div>'+VERS.map(function(x){return '<h3 class="vh">الإصدار <span class="num">'+x.v+'</span>'+(x.v===APPV?' <span class="vcur">الحالي</span>':'')+'</h3><ul class="newl">'+x.items.map(function(t){return '<li>'+t+'</li>'}).join('')+'</ul>'}).join(''),[['تمام','']])}
+function showNew(){
+ var h='<div style="color:var(--mute);font-size:13px">الإصدار الحالي: <b class="num">'+esc(APPV)+'</b></div>';
+ VERS.forEach(function(x,i){
+  var main=x.items.slice(0,3),rest=x.items.slice(3);
+  h+='<h3 class="vh">الإصدار <span class="num">'+x.v+'</span>'+(x.v===APPV?' <span class="vcur">الحالي</span>':'')+'</h3>'
+    +'<ul class="newl">'+main.map(function(t){return '<li>'+t+'</li>'}).join('')+'</ul>';
+  if(rest.length)h+='<button class="sec vmore" data-vm="'+i+'" aria-expanded="false">تعديلات أخرى ('+rest.length+')</button>'
+    +'<ul class="newl vmorel" data-vl="'+i+'" hidden>'+rest.map(function(t){return '<li>'+t+'</li>'}).join('')+'</ul>';
+ });
+ dlg('قائمة إيه الجديد',h,[['تمام','']]);
+ var bd=dlgEl.querySelector('.dbody');
+ if(bd)bd.onclick=function(e){
+  var b=e.target.closest('[data-vm]');if(!b)return;
+  var u=bd.querySelector('[data-vl="'+b.dataset.vm+'"]');if(!u)return;
+  var open=u.hasAttribute('hidden');
+  if(open)u.removeAttribute('hidden');else u.setAttribute('hidden','');
+  b.setAttribute('aria-expanded',String(open));
+  b.textContent=open?'إخفاء التعديلات الأخرى':'تعديلات أخرى ('+u.children.length+')';
+ };
+}
 function newCheck(){try{var k='pharmacy-seen-ver';if(localStorage.getItem(k)===APPV)return;localStorage.setItem(k,APPV);if(!localStorage.getItem('pharmacy-tour-v1'))return;if(dlgEl.style.display!=='flex'&&tourEl.style.display!=='block')showNew()}catch(e){}}
 
 function guideHtml(){var G=[
@@ -3057,6 +3254,7 @@ function syncApplyRemote(text){
  var d;try{d=JSON.parse(text)}catch(e){return null}
  if(!d||!Array.isArray(d.accounts))return null;
  var sel=db.sel;d.sel=null;db=cleanDb(d);mig();
+ try{usersAdopt()}catch(e){}
  db.sel=(sel&&db.accounts.some(function(a){return a.id===sel}))?sel:null;
  var j=JSON.stringify(db);
  try{localStorage.setItem(KEY,j)}catch(e){}
@@ -3069,10 +3267,10 @@ function syncConfirmFirst(remoteText,localText){
   var n=0,m=0;
   try{n=(JSON.parse(remoteText).accounts||[]).length}catch(e){}
   try{m=(JSON.parse(localText).accounts||[]).length}catch(e){}
-  dlg('فيه ملف بيانات على OneDrive',
-   '<p style="line-height:1.9;margin:0 0 10px">على OneDrive فيه ملف بيانات فيه <b class="num">'+n+'</b> حساب، وعلى الجهاز ده <b class="num">'+m+'</b> حساب.</p>'+
+  dlg('فيه ملف بيانات على '+syncLabel,
+   '<p style="line-height:1.9;margin:0 0 10px">على '+syncLabel+' فيه ملف بيانات فيه <b class="num">'+n+'</b> حساب، وعلى الجهاز ده <b class="num">'+m+'</b> حساب.</p>'+
    '<p style="line-height:1.9;margin:0">تبدأ بأنهي نسخة؟ النسخة التانية هتتحفظ في ملف منفصل جنب ملف البيانات، فمفيش حاجة بتضيع.</p>',
-   [['نسخة OneDrive','sec',function(){res('remote')}],['نسخة الجهاز ده','',function(){res('local')}]],true);
+   [['نسخة '+syncLabel,'sec',function(){res('remote')}],['نسخة الجهاز ده','',function(){res('local')}]],true);
  });
 }
 function syncIsConfigured(){return !!(window.PharmacySync&&syncCfg&&syncCfg.clientId&&!/^PENDING/.test(syncCfg.clientId))}
@@ -3219,8 +3417,7 @@ function syRender(){
  var o=document.getElementById('syOff');if(o)o.style.display=conn?'':'none';
 }
 function syncBoot(){
- var tab=document.getElementById('syTab'),ttl=document.getElementById('syTitle'),c=document.getElementById('syConnect'),nt=document.getElementById('syNote');
- if(tab)tab.textContent=syncGoogle?'Google Drive':'OneDrive';
+ var ttl=document.getElementById('syTitle'),c=document.getElementById('syConnect'),nt=document.getElementById('syNote');
  if(ttl)ttl.textContent='مزامنة '+(syncGoogle?'Google Drive':'OneDrive');
  if(c){c.onclick=syncConnect;c.textContent='الاتصال بحساب '+(syncGoogle?'Google':'Microsoft')}
  if(nt)nt.textContent=syncGoogle?'الملف بيتحفظ جوه Google Drive في مجلد «حسابات الصيدلية». البرنامج بيشوف بس الملفات اللي عملها بنفسه.':'الملف بيتحفظ في مجلد البرنامج جوه OneDrive (Apps/PharmacyAccounts). البرنامج مابيشوفش باقي ملفاتك.';
@@ -3247,6 +3444,7 @@ showLoadBanner();
 bkInit();
 try{syncBoot()}catch(e){}
 render();
+try{usersAdopt();if(auth)usersPush()}catch(e){}
 if(auth&&sessOk())unlock();else showLock(auth?'login':'setup');
 /* ===== hint bubble: anchored to its trigger, flipped to stay on screen, never drawn over the data ===== */
 (function(){
