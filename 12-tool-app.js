@@ -18,7 +18,12 @@
     var m = s.match(new RegExp('.{1,' + n + '}', 'g'));
     return m ? m.join('-') : s;
   }
-  function digitsOnly(s) { return String(s || '').replace(/[^0-9]/g, ''); }
+  function lat(s) {
+    return String(s || '')
+      .replace(/[\u0660-\u0669]/g, function (d) { return String.fromCharCode(d.charCodeAt(0) - 1632 + 48); })
+      .replace(/[\u06F0-\u06F9]/g, function (d) { return String.fromCharCode(d.charCodeAt(0) - 1776 + 48); });
+  }
+  function digitsOnly(s) { return lat(s).replace(/[^0-9]/g, ''); }
   function normalize(v) {
     var d = digitsOnly(v);
     if (!d) return '';
