@@ -28,32 +28,6 @@ jobs:
           cp 7-icon-512.png site/icon-512.png
           cp 8-icon-maskable-512.png site/icon-maskable-512.png
           cp 9-apple-touch-icon.png site/apple-touch-icon.png
-          mkdir -p site/trial
-          cp 10-trial-index.html site/trial/index.html
-          cp 2-manifest.webmanifest site/trial/manifest.webmanifest
-          cp 3-sw.js site/trial/sw.js
-          cp 4-ShamelSans.ttf site/trial/ShamelSans.ttf
-          cp 5-icon.png site/trial/icon.png
-          cp 6-icon-192.png site/trial/icon-192.png
-          cp 7-icon-512.png site/trial/icon-512.png
-          cp 8-icon-maskable-512.png site/trial/icon-maskable-512.png
-          cp 9-apple-touch-icon.png site/trial/apple-touch-icon.png
-          cp 13-nacl-fast.min.js site/trial/nacl-fast.min.js
-          mkdir -p site/tool
-          cp 11-tool-index.html site/tool/index.html
-          cp 12-tool-app.js site/tool/app.js
-          cp 13-nacl-fast.min.js site/tool/nacl-fast.min.js
-          cp 14-tool-key.json site/tool/key.json
-          mkdir -p site/pro
-          cp 16-pro-index.html site/pro/index.html
-          cp 17-pro-manifest.webmanifest site/pro/manifest.webmanifest
-          cp 3-sw.js site/pro/sw.js
-          cp 4-ShamelSans.ttf site/pro/ShamelSans.ttf
-          cp 5-icon.png site/pro/icon.png
-          cp 18-pro-icon-192.png site/pro/icon-192.png
-          cp 19-pro-icon-512.png site/pro/icon-512.png
-          cp 20-pro-icon-maskable-512.png site/pro/icon-maskable-512.png
-          cp 21-pro-apple-touch-180.png site/pro/apple-touch-icon.png
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site
