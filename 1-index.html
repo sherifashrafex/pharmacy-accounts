@@ -237,12 +237,18 @@ label .wd{font-weight:400}
 .row{display:flex;gap:10px;margin-bottom:10px}
 #lock .row{flex-wrap:wrap}
 .pwrap{position:relative;display:block;width:100%}
-.pwrap>input{padding-left:40px!important;width:100%}
-.peye{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--mute);cursor:pointer;border-radius:8px;padding:0}
+.pwrap>input{padding-left:48px!important;width:100%}
+.peye{position:absolute;left:9px;top:50%;transform:translateY(-50%);width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:0!important;background:transparent!important;box-shadow:none!important;color:var(--mute);cursor:pointer;border-radius:9px;padding:0;min-width:0;font:inherit}
 .peye:hover{background:var(--hov);color:var(--ink)}
 .peye svg{width:19px;height:19px;display:block}
-.keep{display:flex;align-items:center;gap:8px;margin:2px 0 12px;font-size:13px;color:var(--mute);cursor:pointer;user-select:none}
-.keep input{width:16px;height:16px;margin:0}
+.keep{display:flex;align-items:center;gap:10px;margin:14px 0 18px;font-size:13px;color:var(--mute);cursor:pointer;user-select:none;line-height:1.4}
+.keep input{appearance:none;-webkit-appearance:none;width:20px;height:20px;margin:0;flex:none;border:1.6px solid var(--line);border-radius:6px;background:var(--card);position:relative;cursor:pointer;transition:border-color .15s,background .15s;box-shadow:none}
+.keep input:hover{border-color:var(--g)}
+.keep input:checked{background:var(--g);border-color:var(--g)}
+.keep input:checked::after{content:'';position:absolute;left:6.5px;top:3px;width:5px;height:9px;border:solid var(--onG);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.keep input:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.keep input:active{transform:scale(.96)}
+#lock .box .pwrap+label.keep{margin-top:14px}
 #lock .row>button{flex:1 1 130px;min-width:0}
 .f{flex:1;min-width:0}
 #isTxt{
@@ -616,17 +622,15 @@ body.locked #lock{display:flex}
 #lock .ulogo{width:58px;height:58px;border-radius:18px;background:var(--g);color:var(--onG);display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:30px;font-weight:800;line-height:1}
 #lock .usub{text-align:center;color:var(--mute);font-size:13.5px;margin:-10px 0 16px}
 #lock .ulist{display:flex;flex-direction:column;gap:8px}
-#lock .urow{display:flex;align-items:center;gap:11px;width:100%;min-height:60px;text-align:right;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;transition:border-color .15s,background .15s;font:inherit;color:inherit}
+#lock .urow{display:flex;align-items:center;gap:11px;width:100%;min-height:62px;text-align:right;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px;cursor:pointer;transition:border-color .15s,background .15s;font:inherit;color:inherit}
 #lock .urow:hover{border-color:color-mix(in srgb,var(--g) 45%,transparent);background:var(--hov);filter:none}
 #lock .urow.last{border-color:color-mix(in srgb,var(--g) 38%,transparent)}
-#lock .uav{width:38px;height:38px;border-radius:50%;background:var(--gl);color:var(--g);display:flex;align-items:center;justify-content:center;font-weight:400;font-size:15px;line-height:1;flex:none;letter-spacing:0}
-#lock .uav.mgr{background:var(--g);color:var(--onG)}
 #lock .utx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 #lock .utx b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #lock .utx small{font-size:12px;color:var(--mute)}
 #lock .uch{color:var(--mute);font-size:18px;line-height:1;flex:none}
 #lock .ulink{width:100%;margin-top:12px;font-size:13px}
-#lock .pwho{display:flex;align-items:center;gap:10px;background:var(--hov);border:1px solid var(--line);border-radius:12px;padding:9px 11px;margin-bottom:14px}
+#lock .pwho{display:flex;align-items:center;gap:10px;background:var(--hov);border:1px solid var(--line);border-radius:12px;padding:12px 15px;margin-bottom:16px}
 
 /* ---------- tour ---------- */
 #tour{position:fixed;inset:0;z-index:2500;direction:rtl}
@@ -2556,13 +2560,13 @@ function renderPick(){
  var h='<div class="card box upick"><div class="ulogo">+</div><h1>حسابات الصيدلية</h1><p class="usub">اختار مين داخل على البرنامج</p><div class="ulist">';
  L.forEach(function(u){
   var sub=esc(u.mgr?(String(u.name||'')===String(u.role||'')?'الحساب الأساسي':'مدير الحسابات'):'موظف');
-  h+='<button class="urow'+(u.user===last?' last':'')+'" data-pick="'+esc(u.k)+'"><span class="uav'+(u.mgr?' mgr':'')+'">'+esc(u.ini)+'</span><span class="utx"><b>'+esc(u.name)+'</b><small>'+sub+'</small></span><span class="uch">‹</span></button>'});
+  h+='<button class="urow'+(u.user===last?' last':'')+'" data-pick="'+esc(u.k)+'"><span class="utx"><b>'+esc(u.name)+'</b><small>'+sub+'</small></span><span class="uch">‹</span></button>'});
  h+='</div><div class="err" id="lerr"></div></div>';
  lockEl.innerHTML=h;lockEl.dataset.mode='pick';lockEl.style.display='flex';document.body.classList.add('locked');addEyes(lockEl);
 }
 function renderPw(){
  var u=userList().filter(function(x){return x.k===PK})[0];if(!u){PK=null;return renderPick()}
- lockEl.innerHTML='<div class="card box"><h1>حسابات الصيدلية</h1><div class="pwho"><span class="uav'+(u.mgr?' mgr':'')+'">'+esc(u.ini)+'</span><span class="utx"><b>'+esc(u.name)+'</b><small>'+esc(u.role)+'</small></span></div><label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password"><label class="keep"><input type="checkbox" id="lkeep"'+(keepOn()?' checked':'')+'>حفظ تسجيل الدخول على الجهاز ده</label><div class="err" id="lerr"></div><div class="row"><button id="lgo" style="flex:1">دخول</button><button class="sec" id="lbk" style="flex:0 0 auto">رجوع</button></div>'+((u.mgr&&auth&&(+auth.pwOtherRev>+auth.pwRev))?'<div style="color:var(--mute);font-size:12.5px;margin:-4px 0 10px;line-height:1.7">كلمة السر اتغيرت على جهاز تاني. لو مش فاكراها، اضغط الزرار اللي تحت.</div>':'')+(u.mgr&&auth?'<button class="sec ulink" id="lrec">نسيت كلمة السر؟</button>':'')+'</div>';
+ lockEl.innerHTML='<div class="card box"><h1>حسابات الصيدلية</h1><div class="pwho"><span class="utx"><b>'+esc(u.name)+'</b><small>'+esc((u.mgr&&String(u.name)===String(u.role))?'الحساب الأساسي':u.role)+'</small></span></div><label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password"><label class="keep"><input type="checkbox" id="lkeep"'+(keepOn()?' checked':'')+'>حفظ تسجيل الدخول على الجهاز ده</label><div class="err" id="lerr"></div><div class="row"><button id="lgo" style="flex:1">دخول</button><button class="sec" id="lbk" style="flex:0 0 auto">رجوع</button></div>'+((u.mgr&&auth&&(+auth.pwOtherRev>+auth.pwRev))?'<div style="color:var(--mute);font-size:12.5px;margin:-4px 0 10px;line-height:1.7">كلمة السر اتغيرت على جهاز تاني. لو مش فاكراها، اضغط الزرار اللي تحت.</div>':'')+(u.mgr&&auth?'<button class="sec ulink" id="lrec">نسيت كلمة السر؟</button>':'')+'</div>';
  lockEl.dataset.mode='pw';lockEl.style.display='flex';document.body.classList.add('locked');addEyes(lockEl);
  var f=document.getElementById('lp');if(f)f.focus();
 }
@@ -3160,7 +3164,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='7.0.4',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='7.0.5',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -3209,6 +3213,10 @@ function showHelp(){dlg('المساعدة','<div class="hlist"><button class="se
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'7.0.5',items:[
+  'جدول الموظفين في الإعدادات بقى من غير خانة «اسم الدخول» - الاسم والصلاحيات وبس.',
+  'خانة كلمة السر بقت واسعة للعين، وخانة «حفظ تسجيل الدخول» اتظبط مكانها تحت الخانة على نفس الخط.',
+  'دواير الحروف اتشالت من كروت الدخول، وكارت مدير الحسابات بقى يكتب الاسم مرة واحدة.']},
  {v:'7.0.4',items:[
   'مفيش اسم مستخدم خلاص. مدير الحسابات بيدخل بكلمة السر بس، والموظف بيتضاف بالاسم وكلمة السر بس، وبيدخل من كارته.',
   'كود الاستعادة اتشال خلاص. الاستعادة بقت بحساب جوجل: بيسألك كلمة سر جوجل نفسها، ولو الحساب هو حسابك تحدد كلمة سر جديدة.',
@@ -3328,7 +3336,7 @@ document.addEventListener('change',function(e){var i=e.target.id;if(i!=='prFrom'
 function empSync(){var st=document.getElementById('empStat'),n=auth&&auth.emps?auth.emps.length:0;if(st)st.textContent=n?'عدد الموظفين: '+n:'مفيش موظفين. الموظف بيشوف بس من غير أي تعديل لحد ما تديله صلاحيات.'}
 function empList(){if(!Array.isArray(auth.emps))auth.emps=[];var L=auth.emps;
  dlg('الموظفين والصلاحيات','<p style="margin:0 0 8px;color:var(--mute);line-height:1.8">الموظف الجديد بيشوف بس من غير أي تعديل. تقدر تدّي كل موظف الصلاحيات اللي محتاجها.</p>'+
-  (L.length?'<div class="tw"><table><thead><tr><th>الموظف</th><th>اسم الدخول</th><th>الصلاحيات</th><th></th></tr></thead><tbody>'+L.map(function(e){return '<tr><td><b>'+esc(e.name||e.user)+'</b></td><td><span class="en">'+esc(e.user)+'</span></td><td style="white-space:normal">'+esc(permTxt(e))+'</td><td><button class="sec" data-ee="'+e.id+'">تعديل</button> <button class="del" data-ed="'+e.id+'">حذف</button></td></tr>'}).join('')+'</tbody></table></div>':'<div class="empty">لسه مفيش موظفين</div>'),
+  (L.length?'<div class="tw"><table><thead><tr><th>الموظف</th><th>الصلاحيات</th><th></th></tr></thead><tbody>'+L.map(function(e){return '<tr><td><b>'+esc(e.name||e.user)+'</b></td><td style="white-space:normal">'+esc(permTxt(e))+'</td><td><button class="sec" data-ee="'+e.id+'">تعديل</button> <button class="del" data-ed="'+e.id+'">حذف</button></td></tr>'}).join('')+'</tbody></table></div>':'<div class="empty">لسه مفيش موظفين</div>'),
   [['إغلاق'],['+ إضافة موظف','',function(){empEdit();return false}]],1);
  dlgEl.querySelector('.dbody').onclick=function(e){var b=e.target.closest('[data-ee]'),d=e.target.closest('[data-ed]');if(b)empEdit(b.dataset.ee);else if(d)empDel(d.dataset.ed)}}
 function empDel(id){var e=auth.emps.find(function(x){return x.id===id});if(!e)return;
