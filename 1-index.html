@@ -1554,7 +1554,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     if (this._busy) { this._queued = true; return { result: 'busy' }; }
     this._busy = true;
     if (this._touchTimer) { clearTimeout(this._touchTimer); this._touchTimer = null; }
-    this._emit({ phase: 'syncing', error: null });
+    this._emit({ phase: 'syncing', error: null, busy: false });
     var out;
     try {
       out = await this._sync(0);
@@ -1580,6 +1580,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     this._fails++;
     this._emit({
       phase: net ? 'offline' : (code === 'auth' ? 'auth' : 'error'),
+      busy: false,
       code: code,
       error: (e && e.message) || String(e),
       // pending means "this device holds work the file does not have yet"
@@ -1680,7 +1681,7 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
   };
 
   Engine.prototype._done = function (result, extra) {
-    var patch = { lastResult: result, pending: false, error: null };
+    var patch = { lastResult: result, pending: false, error: null, busy: false };
     if (result !== 'conflict') patch.conflict = null;      // nothing is left for the user to settle
     if (result === 'none') patch.phase = this._status.phase === 'syncing' ? 'ok' : this._status.phase;
     else patch.phase = result === 'conflict' ? 'conflict' : 'ok';
@@ -1691,6 +1692,7 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
   };
 
   Engine.prototype._create = async function (text, h, depth) {
+    this._emit({ busy: true });
     var r = await this._writeVerified(text, { ifNoneMatch: '*' });
     if (r.status === 412 || r.status === 409) {
       var meta = await this.drive.meta(this.name);
@@ -1704,6 +1706,7 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
 
   Engine.prototype._reconcile = async function (text, h, st, meta, depth) {
     var et = meta.eTag || meta.cTag || null;
+    if (!(st.etag && et && st.etag === et && st.hash === h)) this._emit({ busy: true });
 
     // 1) the remote file is the one we last synced
     if (st.etag && et && st.etag === et) {
