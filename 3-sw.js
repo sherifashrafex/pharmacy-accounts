@@ -1,69 +1,25 @@
-/* حسابات الصيدلية — offline shell.
-   Everything the app needs is precached on install, so it opens with no network.
-   The app makes no external requests; this worker never proxies another origin. */
-var CACHE = 'pharmacy-shell-v1';
-var ASSETS = [
-  './',
-  './index.html',
-  './manifest.webmanifest',
-  './ShamelSans.ttf',
-  './icon.png',
-  './icon-192.png',
-  './icon-512.png',
-  './icon-maskable-512.png',
-  './apple-touch-icon.png'
-];
-
-self.addEventListener('install', function (e) {
-  e.waitUntil(
-    caches.open(CACHE).then(function (c) {
-      return c.addAll(ASSETS);
-    }).then(function () { return self.skipWaiting(); })
-  );
+/* Pharmacy offline shell. Network first for every supported app URL. */
+'use strict';
+var CACHE='pharmacy-shell-3.0.1';
+var ASSETS=['index.html','manifest.webmanifest','ShamelSans.ttf','icon.png','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
+var scope=new URL(self.registration.scope);
+var shell=new URL('index.html',scope).href;
+self.addEventListener('install',function(e){
+ e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(ASSETS.map(function(x){return new Request(new URL(x,scope),{cache:'reload'});}));}).then(function(){return self.skipWaiting();}));
 });
-
-self.addEventListener('activate', function (e) {
-  e.waitUntil(
-    caches.keys().then(function (keys) {
-      return Promise.all(keys.map(function (k) { return k === CACHE ? null : caches.delete(k); }));
-    }).then(function () { return self.clients.claim(); })
-  );
+self.addEventListener('activate',function(e){
+ e.waitUntil(caches.keys().then(function(keys){return Promise.all(keys.filter(function(k){return k!==CACHE&&k.indexOf('pharmacy-shell-')===0;}).map(function(k){return caches.delete(k);}));}).then(function(){return self.clients.claim();}));
 });
-
-self.addEventListener('fetch', function (e) {
-  var req = e.request;
-  if (req.method !== 'GET') return;
-  var url;
-  try { url = new URL(req.url); } catch (err) { return; }
-  if (url.origin !== self.location.origin) return;
-
-  if (req.mode === 'navigate') {
-    e.respondWith(
-      fetch(req).then(function (res) {
-        if (res && res.ok) {
-          var copy = res.clone();
-          caches.open(CACHE).then(function (c) { c.put('./index.html', copy); });
-        }
-        return res;
-      }).catch(function () {
-        return caches.match('./index.html', { ignoreSearch: true }).then(function (r) {
-          return r || caches.match('./');
-        });
-      })
-    );
-    return;
-  }
-
-  e.respondWith(
-    caches.match(req, { ignoreSearch: true }).then(function (hit) {
-      if (hit) return hit;
-      return fetch(req).then(function (res) {
-        if (res && res.ok && res.type === 'basic') {
-          var copy = res.clone();
-          caches.open(CACHE).then(function (c) { c.put(req, copy); });
-        }
-        return res;
-      });
-    })
-  );
+self.addEventListener('fetch',function(e){
+ var req=e.request, u=new URL(req.url);
+ if(req.method!=='GET'||u.origin!==scope.origin||u.pathname.indexOf(scope.pathname)!==0)return;
+ var relative=u.pathname.slice(scope.pathname.length);
+ var nav=req.mode==='navigate'&&(relative===''||relative==='index.html');
+ if(!nav&&ASSETS.indexOf(relative)===-1)return;
+ var key=nav?shell:new URL(relative,scope).href;
+ e.respondWith(fetch(req,{cache:'no-store'}).then(function(response){
+  // Do not hide online 404/403 errors or replace the app shell with unrelated HTML.
+  if(!u.search&&response.ok&&!response.redirected){var copy=response.clone();return caches.open(CACHE).then(function(c){return c.put(key,copy);}).catch(function(){}).then(function(){return response;});}
+  return response;
+ },function(){return caches.open(CACHE).then(function(c){return c.match(key);}).then(function(response){if(response)return response;throw new Error('No offline copy');});}));
 });
