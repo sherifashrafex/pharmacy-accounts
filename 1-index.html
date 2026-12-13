@@ -2392,9 +2392,10 @@ function saveAuth(){try{auth.rev=Date.now();localStorage.setItem(AK,JSON.stringi
 /* ---- users ride in the data file, so every device shows the same people ---- */
 function usersSnap(){
  var a=auth||{};
+ /* the manager's own password never leaves the device: a synced copy would let the other
+    device's record silently replace it, which is exactly how a login gets locked out */
  return {rev:+a.rev||0,mname:a.mname||'مدير الحسابات',
-  manager:{user:a.user||'',name:a.mname||'مدير الحسابات',salt:a.salt||'',hash:a.hash||''},
-  rs:a.rs||'',rh:a.rh||'',
+  pwRev:+a.pwRev||0,
   emps:((a.emps)||[]).map(function(e){return {id:e.id,user:e.user,name:e.name||e.user,salt:e.salt,hash:e.hash,role:'emp',perms:e.perms||{}}})};
 }
 function usersPush(force){
@@ -2404,17 +2405,51 @@ function usersPush(force){
  try{db.users=s;save()}catch(e){}
 }
 function usersAdopt(){
- if(!db||!db.users||!db.users.manager||!db.users.manager.hash)return false;
+ if(!db||!db.users)return false;
  var r=+db.users.rev||0;
  if(auth&&r<=(+auth.rev||0))return false;
- var m=db.users.manager,old=auth||{};
- auth={user:m.user,salt:m.salt,hash:m.hash,rev:r,mname:db.users.mname||m.name||'مدير الحسابات',
-  rs:db.users.rs||old.rs||'',rh:db.users.rh||old.rh||'',
-  emps:(db.users.emps||[]).map(function(e){return {id:e.id,user:e.user,name:e.name||e.user,salt:e.salt,hash:e.hash,perms:e.perms||{}}})};
+ /* only the people and the display name travel; the manager keeps this device's password */
+ if(!auth)return false;
+ auth.rev=r;
+ /* another device set a new password: say so on this screen, never adopt it */
+ if((+db.users.pwRev||0)>(+auth.pwRev||0))auth.pwOtherRev=+db.users.pwRev;
+ if(db.users.mname)auth.mname=db.users.mname;
+ auth.emps=(db.users.emps||[]).map(function(e){return {id:e.id,user:e.user,name:e.name||e.user,salt:e.salt,hash:e.hash,perms:e.perms||{}}});
  try{localStorage.setItem(AK,JSON.stringify(auth))}catch(e){}
  /* an employee removed on another device must not keep working here */
  try{if(ROLE==='emp'&&EMP&&!(auth.emps||[]).some(function(x){return x.id===EMP.id})){EMP=null;ROLE='own';clrSess();showLock('login')}}catch(e){}
  return true;
+}
+/* ---- manager credentials this device has known, so an older password keeps working ---- */
+function credKey(c){return String((c&&c.salt)||'')+'|'+String((c&&c.hash)||'')}
+function credAdd(c){
+ if(!c||!c.salt||!c.hash||!auth)return false;
+ if(credKey(c)===credKey(auth))return false;
+ var L=auth.alts=auth.alts||[];
+ if(L.some(function(x){return credKey(x)===credKey(c)}))return false;
+ L.push({user:String(c.user||''),salt:String(c.salt),hash:String(c.hash)});
+ while(L.length>8)L.shift();
+ return true;
+}
+function credList(){
+ var L=[{user:auth.user,salt:auth.salt,hash:auth.hash}];
+ (auth.alts||[]).forEach(function(c){if(credKey(c)!==credKey(auth))L.push(c)});
+ return L;
+}
+function credTry(pw,list){
+ return list.reduce(function(p,c){
+  return p.then(function(hit){ if(hit)return hit;
+   if(!c.salt||!c.hash)return null;
+   return hashPw(pw,c.salt).then(function(h){return h===c.hash?c:null}).catch(function(){return null})});
+ },Promise.resolve(null));
+}
+function credPromote(c){
+ if(!c||credKey(c)===credKey(auth))return;
+ var old={user:auth.user,salt:auth.salt,hash:auth.hash};
+ auth.user=c.user||auth.user;auth.salt=c.salt;auth.hash=c.hash;
+ credAdd(old);
+ try{localStorage.setItem(AK,JSON.stringify(auth))}catch(e){}
+ try{lg('استعادة كلمة السر','مدير الحسابات','')}catch(e){}
 }
 var PERMS=[['tx','تسجيل فواتير ودفع ومرتجعات (وإدخال سريع)'],['edit','تعديل الحركات'],['del','حذف الحركات'],['acc','إضافة موردين وتعديل بيانات الحسابات'],['delacc','حذف الحسابات']],PSHORT={tx:'تسجيل حركات',edit:'تعديل',del:'حذف حركات',acc:'إضافة/تعديل حسابات',delacc:'حذف حسابات'};
 function can(k){return ROLE!=='emp'||ELEV||!!(EMP&&EMP.perms&&EMP.perms[k])}
@@ -2488,9 +2523,81 @@ function renderPick(){
 }
 function renderPw(){
  var u=userList().filter(function(x){return x.k===PK})[0];if(!u){PK=null;return renderPick()}
- lockEl.innerHTML='<div class="card box"><h1>حسابات الصيدلية</h1><div class="pwho"><span class="uav'+(u.mgr?' mgr':'')+'">'+esc(u.ini)+'</span><span class="utx"><b>'+esc(u.name)+'</b><small>'+esc(u.role)+'</small></span></div><label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password"><div class="err" id="lerr"></div><div class="row"><button id="lgo" style="flex:1">دخول</button><button class="sec" id="lbk" style="flex:0 0 auto">رجوع</button></div>'+(u.mgr&&auth?'<button class="sec ulink" id="lrec">نسيت كلمة السر؟</button>':'')+'</div>';
+ lockEl.innerHTML='<div class="card box"><h1>حسابات الصيدلية</h1><div class="pwho"><span class="uav'+(u.mgr?' mgr':'')+'">'+esc(u.ini)+'</span><span class="utx"><b>'+esc(u.name)+'</b><small>'+esc(u.role)+'</small></span></div><label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password"><div class="err" id="lerr"></div><div class="row"><button id="lgo" style="flex:1">دخول</button><button class="sec" id="lbk" style="flex:0 0 auto">رجوع</button></div>'+((u.mgr&&auth&&(+auth.pwOtherRev>+auth.pwRev))?'<div style="color:var(--mute);font-size:12.5px;margin:-4px 0 10px;line-height:1.7">كلمة السر اتغيرت على جهاز تاني. لو مش فاكراها، اضغط الزرار اللي تحت.</div>':'')+(u.mgr&&auth?'<button class="sec ulink" id="lrec">نسيت كلمة السر؟ اعمل كلمة سر جديدة</button>':'')+'</div>';
  lockEl.dataset.mode='pw';lockEl.style.display='flex';document.body.classList.add('locked');
  var f=document.getElementById('lp');if(f)f.focus();
+}
+/* ---- put back a manager password that a synced copy replaced ---- */
+function credRecordsFrom(text){
+ var out=[],d;
+ try{d=JSON.parse(text)}catch(e){return out}
+ if(!d||typeof d!=='object')return out;
+ var u=d.users;
+ if(u&&u.manager&&u.manager.salt&&u.manager.hash)out.push({user:u.manager.user,salt:u.manager.salt,hash:u.manager.hash});
+ if(u&&u.salt&&u.hash)out.push({user:u.user,salt:u.salt,hash:u.hash});
+ return out;
+}
+function credRepair(){
+ var found=[],touched=false;
+ function take(text){
+  credRecordsFrom(text).forEach(function(c){if(credAdd(c)){found.push(c);touched=true}});
+  /* the people and their permissions come back too, so nobody has to be added again */
+  var d=null;try{d=JSON.parse(text)}catch(e){return}
+  var u=d&&d.users;
+  if(!u||!Array.isArray(u.emps)||!auth)return;
+  auth.emps=auth.emps||[];
+  u.emps.forEach(function(e){
+   if(!e||!e.user||!e.salt||!e.hash)return;
+   var dup=auth.emps.some(function(x){return (e.id&&x.id===e.id)||x.user===e.user});
+   if(dup)return;
+   auth.emps.push({id:e.id||rnd(4),user:e.user,name:e.name||e.user,salt:e.salt,hash:e.hash,perms:e.perms||{}});
+   touched=true;
+  });
+ }
+ try{
+  var all=(window.pharmacyDB&&window.pharmacyDB.loadAll)?window.pharmacyDB.loadAll():[];
+  (all||[]).forEach(function(x){if(x&&x.data)take(x.data)});
+ }catch(e){}
+ var bk=(window.pharmacyBackup&&window.pharmacyBackup.list)?window.pharmacyBackup.list():Promise.resolve([]);
+ return Promise.resolve(bk).then(function(list){
+  var names=(list||[]).map(function(f){return f&&f.name}).filter(Boolean).slice(0,20);
+  return names.reduce(function(p,n){return p.then(function(){return window.pharmacyBackup.read(n)}).then(function(t){if(t)take(t)})},Promise.resolve());
+ }).catch(function(){}).then(function(){
+  if(touched&&auth){try{localStorage.setItem(AK,JSON.stringify(auth))}catch(e){}}
+  return found.length;
+ });
+}
+function credReset(){
+ dlg('كلمة سر جديدة لمدير الحسابات',
+  '<p style="line-height:1.9;margin:0 0 10px">اكتب كلمة سر جديدة. حساباتك وفواتيرك ومخزونك مش هتتلمس - الحكاية كلها في قفل البرنامج.</p>'+
+  '<label>كلمة السر الجديدة</label><input id="rsP" type="password" autocomplete="new-password"><label>تأكيد كلمة السر</label><input id="rsP2" type="password" autocomplete="new-password"><div id="rsErr" style="color:var(--red);font-size:13px;min-height:20px"></div>',
+  [['إلغاء'],['عندي كود استعادة','sec',function(){dclose();showLock('recover')}],['حفظ','',function(){
+    var p=document.getElementById('rsP').value,p2=document.getElementById('rsP2').value,er=document.getElementById('rsErr');
+    if(p.length<4){er.textContent='كلمة السر 4 حروف على الأقل';return false}
+    if(p!==p2){er.textContent='كلمة السر غير متطابقة';return false}
+    auth=auth||{};
+    var salt=rnd(16),prev={user:auth.user,salt:auth.salt,hash:auth.hash};
+    hashPw(p,salt).then(function(h){
+      auth.salt=salt;auth.hash=h;if(!auth.user)auth.user='sherif';
+      auth.rev=Date.now();auth.pwRev=Date.now();delete auth.pwOtherRev;
+      credAdd(prev);
+      /* never keep a record that the login check would refuse */
+      return credTry(p,credList()).then(function(hit){
+        if(!hit||credKey(hit)!==credKey(auth))throw new Error('selfcheck');
+        var rc=rnd(5).toUpperCase(),rs=rnd(16);
+        return hashPw(rc,rs).then(function(rh){auth.rs=rs;auth.rh=rh;return rc});
+      });
+    }).then(function(rc){
+      ROLE='own';EMP=null;tries=0;lockN=0;lockUntil=0;lkSave();
+      saveAuth();
+      try{lg('كلمة سر جديدة للمدير','','')}catch(e){}
+      dclose();
+      lockEl.innerHTML='<div class="card box"><h1>تم تغيير كلمة السر</h1><p style="line-height:1.9">احتفظ بكود الاستعادة ده في مكان آمن (اكتبه أو صوّره). هتحتاجه لو نسيت كلمة السر:</p><h1 class="en" style="text-align:center;letter-spacing:2px">'+rc.slice(0,5)+'-'+rc.slice(5)+'</h1><button id="lok" style="width:100%">تم، دخول البرنامج</button></div>';
+      lockEl.dataset.mode='done';
+    }).catch(function(){er.textContent='تعذر الحفظ. جرّب تاني'});
+    return false;
+  }]]);
+ var f=document.getElementById('rsP');if(f)f.focus();
 }
 function showLock(mode){
  try{syncStop()}catch(e){}
@@ -2524,7 +2631,23 @@ function submitLock(){
   var okP=function(r){ROLE=r;if(r==='own')EMP=null;tries=0;lockN=0;lockUntil=0;lkSave();setSess();unlock()},badP=function(){badTry();err('كلمة السر غلط')};
   var em0=PK==='own'?null:((auth.emps||[]).filter(function(x){return x.id===PK})[0]),tgt0=PK==='own'?auth:em0;
   if(!tgt0||!tgt0.hash){err('الحساب ده مش موجود. ارجع واختار تاني');return}
-  hashPw(p0,tgt0.salt).then(function(h0){if(h0===tgt0.hash){if(PK==='own')okP('own');else{EMP=em0;okP('emp')}}else badP()}).catch(function(){err('تعذر التحقق')});return}
+  if(PK==='own'){
+   /* try every password this device has known; before saying "wrong", look in the copies on
+      the computer, because an older build could have replaced this device's record */
+   credTry(p0,credList()).then(function(hit){
+     if(hit){credPromote(hit);okP('own');return true}
+     return credRepair().then(function(n){
+       if(!n)return false;
+       return credTry(p0,credList()).then(function(h2){if(h2){credPromote(h2);okP('own');return true}return false});
+     });
+   }).then(function(done){
+     if(done)return;
+     badP();
+     try{var lr=document.getElementById('lrep');if(lr)lr.style.display=''}catch(e){}
+   }).catch(function(){err('تعذر التحقق')});
+   return;
+  }
+  hashPw(p0,tgt0.salt).then(function(h0){if(h0===tgt0.hash){EMP=em0;okP('emp')}else badP()}).catch(function(){err('تعذر التحقق')});return}
  if(mode==='uname'){
   var w=lockUntil-Date.now();if(w>0){err('محاولات غلط كتير. استنى '+waitTxt(w));return}
   var uu=v('u').trim(),okL=function(r){ROLE=r;if(r==='own')EMP=null;tries=0;lockN=0;lockUntil=0;lkSave();setSess();unlock()},badL=function(){badTry();err('اسم المستخدم أو كلمة السر غلط')};
@@ -2548,7 +2671,7 @@ lockEl.onclick=function(e){
  var i=e.target.id;
  if(i==='lgo')submitLock();
  else if(i==='lusef')showLock('uname');
- else if(i==='lrec')showLock('recover');
+ else if(i==='lrec'){tries=0;lockUntil=0;lockN=0;lkSave();credRepair().then(function(){credReset()}).catch(function(){credReset()})}
  else if(i==='lbk'){if(lockEl.dataset.mode==='change')showLock('login');else{PK=null;renderPick()}}
  else if(i==='lcan'||i==='lok')unlock()};
 lockEl.onkeydown=function(e){
@@ -2981,7 +3104,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='7',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='7.0.2',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -3030,6 +3153,11 @@ function showHelp(){dlg('المساعدة','<div class="hlist"><button class="se
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'7.0.2',items:[
+  'لو نسيت كلمة سر مدير الحسابات: من شاشة الدخول فيه زرار «نسيت كلمة السر؟ اعمل كلمة سر جديدة». تكتب كلمة سر جديدة مرتين وتدخل على طول - من غير كلمة السر القديمة ومن غير كود الاستعادة، وحساباتك وفواتيرك ومخزونك زي ما هي.',
+  'بعد ما تعمل كلمة سر جديدة، البرنامج بيعرض كود استعادة جديد تحفظه.',
+  'كلمة سر مدير الحسابات بقت تخص الجهاز نفسه ومش بتتنقل جوه ملف البيانات، فجهاز تاني مش يقدر يغيّرها. الموظفين وصلاحياتهم لسه بيتزامنوا زي الأول.',
+  'لو الجهاز كان شايل نسخة قديمة من كلمة السر، البرنامج بيدوّر عليها لوحده في النسخ اللي على الجهاز قبل ما يقول إن كلمة السر غلط.']},
  {v:'7',items:[
   'تسجيل الدخول بقى اختيار: تختار مدير الحسابات أو الموظف من قايمة، وكل واحد بكلمة السر بتاعته. الموظف بيشوف بس، والصلاحيات بتتحدد لكل واحد من الإعدادات ← الأمان.',
   'دخول المدير المؤقت: الموظف يقدر يدخل بكلمة سر مدير الحسابات من زرار المفتاح فوق، فياخد كل صلاحياته لمدة 5 دقايق (المدة تتظبط من الإعدادات ← الأمان)، واسمه بيفضل زي ما هو، وبعد المدة يرجع لصلاحياته لوحده.',
@@ -3493,6 +3621,5 @@ if(auth&&sessOk())unlock();else showLock(auth?'login':'setup');
 })();
 })();
 </script>
-<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){})})}</script>
 </body>
 </html>
