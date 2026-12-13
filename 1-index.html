@@ -235,6 +235,15 @@ label .wd{font-weight:400}
 }
 .chk input{width:17px!important;height:17px;padding:0!important;margin:0;flex:none;accent-color:var(--g)}
 .row{display:flex;gap:10px;margin-bottom:10px}
+#lock .row{flex-wrap:wrap}
+.pwrap{position:relative;display:block;width:100%}
+.pwrap>input{padding-left:40px!important;width:100%}
+.peye{position:absolute;left:6px;top:50%;transform:translateY(-50%);width:30px;height:30px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--mute);cursor:pointer;border-radius:8px;padding:0}
+.peye:hover{background:var(--hov);color:var(--ink)}
+.peye svg{width:19px;height:19px;display:block}
+.keep{display:flex;align-items:center;gap:8px;margin:2px 0 12px;font-size:13px;color:var(--mute);cursor:pointer;user-select:none}
+.keep input{width:16px;height:16px;margin:0}
+#lock .row>button{flex:1 1 130px;min-width:0}
 .f{flex:1;min-width:0}
 #isTxt{
   width:100%;font:inherit;font-size:14px;padding:9px 11px;border:1px solid var(--line);
@@ -2384,9 +2393,35 @@ function hex(b){return Array.prototype.map.call(new Uint8Array(b),function(x){re
 function rnd(n){var a=new Uint8Array(n);crypto.getRandomValues(a);return hex(a)}
 function hashPw(pw,salt){var e=new TextEncoder();return crypto.subtle.importKey('raw',e.encode(pw),'PBKDF2',false,['deriveBits']).then(function(k){return crypto.subtle.deriveBits({name:'PBKDF2',salt:e.encode(salt),iterations:100000,hash:'SHA-256'},k,256)}).then(hex)}
 var ROLE='own',EMP=null,SK='pharmacy-session-v1',UK='pharmacy-lastuser-v1';
-function setSess(){try{var H=ROLE==='emp'&&EMP?EMP:auth;localStorage.setItem(SK,JSON.stringify({u:H.user,h:H.hash}));localStorage.setItem(UK,H.user)}catch(e){}}
-function clrSess(){try{localStorage.removeItem(SK)}catch(e){}}
-function sessOk(){try{var q=JSON.parse(localStorage.getItem(SK));if(!auth||!q)return false;if(q.u===auth.user&&q.h===auth.hash){ROLE='own';EMP=null;return true}var em=(auth.emps||[]).find(function(x){return x.user===q.u&&x.hash===q.h});if(em){ROLE='emp';EMP=em;return true}return false}catch(e){return false}}
+/* ---- an eye on every password field: shows what was typed, without moving the text ---- */
+function eyeSvg(open){
+ return open
+  ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.6"/></svg>'
+  : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><path d="M4 4l16 16"/></svg>';
+}
+function addEyes(root){
+ if(!root||!root.querySelectorAll)return;
+ Array.prototype.forEach.call(root.querySelectorAll('input[type="password"]'),function(inp){
+  if(inp.parentNode&&inp.parentNode.classList&&inp.parentNode.classList.contains('pwrap'))return;
+  var w=document.createElement('span');w.className='pwrap';
+  inp.parentNode.insertBefore(w,inp);w.appendChild(inp);
+  var b=document.createElement('button');b.type='button';b.className='peye';b.setAttribute('aria-label','إظهار كلمة السر');
+  b.innerHTML=eyeSvg(false);
+  b.onclick=function(){var open=inp.type==='password';inp.type=open?'text':'password';b.innerHTML=eyeSvg(open);b.setAttribute('aria-label',open?'إخفاء كلمة السر':'إظهار كلمة السر');try{inp.focus();var n=inp.value.length;inp.setSelectionRange(n,n)}catch(e){}};
+  w.appendChild(b);
+ });
+}
+/* ---- «حفظ تسجيل الدخول»: keep the session on this device, or end it when the app closes ---- */
+var KEEP_KEY='pharmacy-keep-v1';
+function keepOn(){try{return localStorage.getItem(KEEP_KEY)!=='0'}catch(e){return true}}
+function setKeep(v){try{localStorage.setItem(KEEP_KEY,v?'1':'0')}catch(e){}}
+function setSess(){try{var H=ROLE==='emp'&&EMP?EMP:auth;var j=JSON.stringify({u:H.user,h:H.hash});
+  if(keepOn()){localStorage.setItem(SK,j);try{sessionStorage.removeItem(SK)}catch(e){}}
+  else{try{sessionStorage.setItem(SK,j)}catch(e){};localStorage.removeItem(SK)}
+  localStorage.setItem(UK,H.user)}catch(e){}}
+function clrSess(){try{localStorage.removeItem(SK);sessionStorage.removeItem(SK)}catch(e){}}
+function sessOk(){try{var q=JSON.parse(localStorage.getItem(SK)||'null');if(!q)try{q=JSON.parse(sessionStorage.getItem(SK)||'null')}catch(e){q=null}
+ if(!auth||!q)return false;if(q.u===auth.user&&q.h===auth.hash){ROLE='own';EMP=null;return true}var em=(auth.emps||[]).find(function(x){return x.user===q.u&&x.hash===q.h});if(em){ROLE='emp';EMP=em;return true}return false}catch(e){return false}}
 function lastUser(){try{return localStorage.getItem(UK)||''}catch(e){return ''}}
 function saveAuth(){try{
   auth.rev=Date.now();
@@ -2519,16 +2554,15 @@ function renderPick(){
  var last=lastUser(),L=userList();
  var h='<div class="card box upick"><div class="ulogo">+</div><h1>حسابات الصيدلية</h1><p class="usub">اختار مين داخل على البرنامج</p><div class="ulist">';
  L.forEach(function(u){
-  var sub=u.mgr?(u.name===u.role?'<span class="en">'+esc(u.user)+'</span>':esc(u.role))
-                :esc(u.role)+' · <span class="en">'+esc(u.user)+'</span>';
+  var sub=esc(u.mgr?(String(u.name||'')===String(u.role||'')?'الحساب الأساسي':'مدير الحسابات'):'موظف');
   h+='<button class="urow'+(u.user===last?' last':'')+'" data-pick="'+esc(u.k)+'"><span class="uav'+(u.mgr?' mgr':'')+'">'+esc(u.ini)+'</span><span class="utx"><b>'+esc(u.name)+'</b><small>'+sub+'</small></span><span class="uch">‹</span></button>'});
- h+='</div><div class="err" id="lerr"></div><button class="sec ulink" id="lusef">الدخول باسم مستخدم بدل القائمة</button></div>';
- lockEl.innerHTML=h;lockEl.dataset.mode='pick';lockEl.style.display='flex';document.body.classList.add('locked');
+ h+='</div><div class="err" id="lerr"></div></div>';
+ lockEl.innerHTML=h;lockEl.dataset.mode='pick';lockEl.style.display='flex';document.body.classList.add('locked');addEyes(lockEl);
 }
 function renderPw(){
  var u=userList().filter(function(x){return x.k===PK})[0];if(!u){PK=null;return renderPick()}
- lockEl.innerHTML='<div class="card box"><h1>حسابات الصيدلية</h1><div class="pwho"><span class="uav'+(u.mgr?' mgr':'')+'">'+esc(u.ini)+'</span><span class="utx"><b>'+esc(u.name)+'</b><small>'+esc(u.role)+'</small></span></div><label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password"><div class="err" id="lerr"></div><div class="row"><button id="lgo" style="flex:1">دخول</button><button class="sec" id="lbk" style="flex:0 0 auto">رجوع</button></div>'+((u.mgr&&auth&&(+auth.pwOtherRev>+auth.pwRev))?'<div style="color:var(--mute);font-size:12.5px;margin:-4px 0 10px;line-height:1.7">كلمة السر اتغيرت على جهاز تاني. لو مش فاكراها، اضغط الزرار اللي تحت.</div>':'')+(u.mgr&&auth?'<button class="sec ulink" id="lrec">نسيت كلمة السر؟</button>':'')+'</div>';
- lockEl.dataset.mode='pw';lockEl.style.display='flex';document.body.classList.add('locked');
+ lockEl.innerHTML='<div class="card box"><h1>حسابات الصيدلية</h1><div class="pwho"><span class="uav'+(u.mgr?' mgr':'')+'">'+esc(u.ini)+'</span><span class="utx"><b>'+esc(u.name)+'</b><small>'+esc(u.role)+'</small></span></div><label>كلمة السر</label><input id="lp" type="password" autocomplete="current-password"><label class="keep"><input type="checkbox" id="lkeep"'+(keepOn()?' checked':'')+'>حفظ تسجيل الدخول على الجهاز ده</label><div class="err" id="lerr"></div><div class="row"><button id="lgo" style="flex:1">دخول</button><button class="sec" id="lbk" style="flex:0 0 auto">رجوع</button></div>'+((u.mgr&&auth&&(+auth.pwOtherRev>+auth.pwRev))?'<div style="color:var(--mute);font-size:12.5px;margin:-4px 0 10px;line-height:1.7">كلمة السر اتغيرت على جهاز تاني. لو مش فاكراها، اضغط الزرار اللي تحت.</div>':'')+(u.mgr&&auth?'<button class="sec ulink" id="lrec">نسيت كلمة السر؟</button>':'')+'</div>';
+ lockEl.dataset.mode='pw';lockEl.style.display='flex';document.body.classList.add('locked');addEyes(lockEl);
  var f=document.getElementById('lp');if(f)f.focus();
 }
 /* ---- put back a manager password that a synced copy replaced ---- */
@@ -2576,7 +2610,7 @@ function credRepair(){
    signed in is not enough. The account that comes back must be the recorded one. */
 function googleRecover(){
  var br=window.pharmacySync;
- if(!br||!br.reauth){notify('الاستعادة بحساب جوجل متاحة في نسخة الكمبيوتر. هنا استخدم كود الاستعادة.');return}
+ if(!br||!br.reauth){notify('الاستعادة بحساب جوجل متاحة في نسخة الكمبيوتر.');return}
  dlg('استعادة بحساب جوجل',
   '<p style="line-height:1.9;margin:0 0 10px">هيفتح المتصفح وتسجّل دخول بحساب جوجل اللي المزامنة شغالة عليه، وتكتب كلمة سر جوجل نفسها. بعدها تحدد كلمة سر جديدة للبرنامج.</p>',
   [['إلغاء'],['افتح جوجل','',function(){
@@ -2614,16 +2648,14 @@ function credReset(viaGoogle){
       /* never keep a record that the login check would refuse */
       return credTry(p,credList()).then(function(hit){
         if(!hit||credKey(hit)!==credKey(auth))throw new Error('selfcheck');
-        var rc=rnd(5).toUpperCase(),rs=rnd(16);
-        return hashPw(rc,rs).then(function(rh){auth.rs=rs;auth.rh=rh;return rc});
       });
-    }).then(function(rc){
+    }).then(function(){
       ROLE='own';EMP=null;tries=0;lockN=0;lockUntil=0;lkSave();
       saveAuth();
       try{lg('كلمة سر جديدة للمدير','','')}catch(e){}
       dclose();
-      lockEl.innerHTML='<div class="card box"><h1>تم تغيير كلمة السر</h1><p style="line-height:1.9">احتفظ بكود الاستعادة ده في مكان آمن (اكتبه أو صوّره). هتحتاجه لو نسيت كلمة السر:</p><h1 class="en" style="text-align:center;letter-spacing:2px">'+rc.slice(0,5)+'-'+rc.slice(5)+'</h1><button id="lok" style="width:100%">تم، دخول البرنامج</button></div>';
-      lockEl.dataset.mode='done';
+      unlock();
+      toast('تم تغيير كلمة السر');
     }).catch(function(){er.textContent='تعذر الحفظ. جرّب تاني'});
     return false;
   }]]);
@@ -2634,24 +2666,20 @@ function showLock(mode){
  try{if(ELEV)elevEnd(false)}catch(e){}
  if(mode==='login'){PK=null;renderPick();return}
  if(mode==='pw'){renderPw();return}
- var F={uname:['u','p'],setup:['u','p','p2'],recover:['c','u','p','p2'],change:['o','u','p','p2']},
- T={uname:'تسجيل الدخول',setup:'إنشاء حساب الدخول (أول مرة)',recover:'استعادة الحساب بكود الاستعادة',change:'تغيير بيانات الدخول'},
- nw=mode==='recover'||mode==='change',
- L={u:nw?'اسم المستخدم الجديد':'اسم المستخدم',p:nw?'كلمة السر الجديدة':'كلمة السر',p2:'تأكيد كلمة السر',c:'كود الاستعادة',o:'كلمة السر الحالية'};
+ var F={setup:['p','p2'],change:['o','p','p2']},
+ T={setup:'إنشاء كلمة السر (أول مرة)',change:'تغيير كلمة السر'},
+ nw=mode==='change',
+ L={p:nw?'كلمة السر الجديدة':'كلمة السر',p2:'تأكيد كلمة السر',o:'كلمة السر الحالية'};
  var h='<div class="card box"><h1>حسابات الصيدلية</h1><h2>'+T[mode]+'</h2>';
  F[mode].forEach(function(k){var pw=k==='p'||k==='p2'||k==='o';
   var AC={u:'username',p:mode==='login'?'current-password':'new-password',p2:'new-password',o:'current-password',c:'off'},
    NM=k==='u'?'username':(k==='p'||k==='o')?'password':'f_'+k,
    val=k==='u'?((auth&&auth.user)||lastUser()):'';
   h+='<label>'+L[k]+'</label><input id="l'+k+'" name="'+NM+'"'+(k==='c'?' class="en"':'')+' type="'+(pw?'password':'text')+'" autocomplete="'+AC[k]+'" value="'+esc(val)+'">'});
- h+='<div class="err" id="lerr"></div><div class="row"><button id="lgo" style="flex:1">'+(mode==='uname'?'دخول':'حفظ')+'</button>';
- if(mode==='uname'&&auth)h+='<button class="sec" id="lrec">نسيت كلمة السر؟</button>';
- if(mode==='uname')h+='<button class="sec" id="lbk">رجوع للقائمة</button>';
- if(mode==='recover')h+='<button class="sec" id="lgrec">مش معايا الكود - استعادة بحساب جوجل</button>';
- if(mode==='recover')h+='<button class="sec" id="lbk">رجوع</button>';
+ h+='<div class="err" id="lerr"></div><div class="row"><button id="lgo" style="flex:1">حفظ</button>';
  if(mode==='change')h+='<button class="sec" id="lcan">إلغاء</button>';
- lockEl.innerHTML=h+'</div></div>';lockEl.dataset.mode=mode;lockEl.style.display='flex';document.body.classList.add('locked');
- var f=lockEl.querySelector(mode==='uname'?'#lp':'input');if(f)f.focus();
+ lockEl.innerHTML=h+'</div></div>';lockEl.dataset.mode=mode;lockEl.style.display='flex';document.body.classList.add('locked');addEyes(lockEl);
+ var f=lockEl.querySelector('input');if(f)f.focus();
 }
 function submitLock(){
  var mode=lockEl.dataset.mode,v=function(k){var e=document.getElementById('l'+k);return e?e.value:''},err=function(m){document.getElementById('lerr').textContent=m};
@@ -2679,32 +2707,27 @@ function submitLock(){
    return;
   }
   hashPw(p0,tgt0.salt).then(function(h0){if(h0===tgt0.hash){EMP=em0;okP('emp')}else badP()}).catch(function(){err('تعذر التحقق')});return}
- if(mode==='uname'){
-  var w=lockUntil-Date.now();if(w>0){err('محاولات غلط كتير. استنى '+waitTxt(w));return}
-  var uu=v('u').trim(),okL=function(r){ROLE=r;if(r==='own')EMP=null;tries=0;lockN=0;lockUntil=0;lkSave();setSess();unlock()},badL=function(){badTry();err('اسم المستخدم أو كلمة السر غلط')};
-  hashPw(v('p'),auth.salt).then(function(h){if(uu===auth.user&&h===auth.hash){okL('own');return}var em=(auth.emps||[]).find(function(x){return x.user===uu});if(em)return hashPw(v('p'),em.salt).then(function(h2){if(h2===em.hash){EMP=em;okL('emp')}else badL()});badL()}).catch(function(){err('تعذر التحقق')});return}
- var u=v('u').trim(),p=v('p');
- if((mode==='recover'||mode==='change')&&lockUntil-Date.now()>0){err('محاولات غلط كتير. استنى '+waitTxt(lockUntil-Date.now()));return}
- if(u.length<3){err('اسم المستخدم 3 حروف على الأقل');return}
+ var p=v('p');
+ if(mode==='change'&&lockUntil-Date.now()>0){err('محاولات غلط كتير. استنى '+waitTxt(lockUntil-Date.now()));return}
  if(p.length<4){err('كلمة السر 4 حروف على الأقل');return}
  if(p!==v('p2')){err('كلمة السر غير متطابقة');return}
- var pre=Promise.resolve(),rc=null;
+ var pre=Promise.resolve();
  if(mode==='change')pre=hashPw(v('o'),auth.salt).then(function(h){if(h!==auth.hash)throw 'old'});
- else if(mode==='recover')pre=hashPw(v('c').replace(/[\s-]/g,'').toUpperCase(),auth.rs).then(function(h){if(h!==auth.rh)throw 'code'});
- else{rc=rnd(5).toUpperCase();var rs=rnd(16);pre=hashPw(rc,rs).then(function(h){auth={rs:rs,rh:h}})}
- pre.then(function(){var salt=rnd(16);return hashPw(p,salt).then(function(h){auth.user=u;auth.salt=salt;auth.hash=h;auth.pwRev=Date.now();saveAuth()})})
- .then(function(){if(rc)lockEl.innerHTML='<div class="card box"><h1>تم إنشاء الحساب</h1><p>احتفظ بكود الاستعادة ده في مكان آمن (اكتبه أو صوّره). هتحتاجه لو نسيت كلمة السر:</p><h1 class="en" style="text-align:center;letter-spacing:2px">'+rc.slice(0,5)+'-'+rc.slice(5)+'</h1><button id="lok" style="width:100%">تم، دخول البرنامج</button></div>';else unlock()})
- .catch(function(x){if(x==='old'||x==='code')badTry();err(x==='old'?'كلمة السر الحالية غلط':x==='code'?'كود الاستعادة غلط':'تعذر الحفظ')});
+ pre.then(function(){var salt=rnd(16);return hashPw(p,salt).then(function(h){
+   auth=auth||{};auth.salt=salt;auth.hash=h;auth.pwRev=Date.now();if(!auth.user)auth.user='manager';
+   ROLE='own';EMP=null;tries=0;lockN=0;lockUntil=0;lkSave();saveAuth()})})
+ .then(function(){unlock()})
+ .catch(function(x){if(x==='old')badTry();err(x==='old'?'كلمة السر الحالية غلط':'تعذر الحفظ')});
 }
+lockEl.onchange=function(e){
+ if(e.target&&e.target.id==='lkeep')setKeep(!!e.target.checked)};
 lockEl.onclick=function(e){
  var pk=e.target.closest?e.target.closest('[data-pick]'):null;
  if(pk){PK=pk.getAttribute('data-pick');renderPw();return}
  var i=e.target.id;
  if(i==='lgo')submitLock();
- else if(i==='lusef')showLock('uname');
- else if(i==='lrec'){tries=0;lockUntil=0;lockN=0;lkSave();showLock('recover')}
- else if(i==='lgrec'){googleRecover()}
- else if(i==='lbk'){if(lockEl.dataset.mode==='change')showLock('login');else{PK=null;renderPick()}}
+ else if(i==='lrec'){tries=0;lockUntil=0;lockN=0;lkSave();googleRecover()}
+ else if(i==='lbk'){PK=null;renderPick()}
  else if(i==='lcan'||i==='lok')unlock()};
 lockEl.onkeydown=function(e){
  if(e.key==='Enter'){var b=document.getElementById('lgo')||document.getElementById('lok');if(b){e.preventDefault();b.click()}}
@@ -2770,7 +2793,7 @@ var dlgEl=document.createElement('div');dlgEl.id='dlg';document.body.appendChild
 function dclose(){dlgEl.style.display='none';dlgEl.innerHTML='';dlgEl._b=null}
 function dlg(title,body,btns,wide){var h='<div class="dbox'+(wide?' wide':'')+'"><h2>'+title+'</h2><div class="dbody">'+body+'</div><div class="dbtn">';
  btns.forEach(function(b,i){h+='<button class="'+(b[1]||'sec')+'" data-b="'+i+'">'+b[0]+'</button>'});
- dlgEl.innerHTML=h+'</div></div>';dlgEl._b=btns;dlgEl.style.display='flex';var f=dlgEl.querySelector('input');if(f)f.focus()}
+ dlgEl.innerHTML=h+'</div></div>';dlgEl._b=btns;dlgEl.style.display='flex';addEyes(dlgEl);var f=dlgEl.querySelector('input');if(f)f.focus()}
 function notify(m){dlg('تنبيه',esc(m),[['حسنًا','']])}
 function ask(m,yes,lbl,cls){dlg('تأكيد',esc(m),[['إلغاء'],[lbl||'تأكيد',cls||'',yes]])}
 dlgEl.onclick=function(e){var b=e.target.closest('[data-b]'),r=e.target.closest('[data-r]'),g=e.target.closest('[data-g]');
@@ -3136,7 +3159,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='7.0.3',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='7.0.4',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -3185,6 +3208,10 @@ function showHelp(){dlg('المساعدة','<div class="hlist"><button class="se
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'7.0.4',items:[
+  'مفيش اسم مستخدم خلاص. مدير الحسابات بيدخل بكلمة السر بس، والموظف بيتضاف بالاسم وكلمة السر بس، وبيدخل من كارته.',
+  'كود الاستعادة اتشال خلاص. الاستعادة بقت بحساب جوجل: بيسألك كلمة سر جوجل نفسها، ولو الحساب هو حسابك تحدد كلمة سر جديدة.',
+  'شاشات الدخول والاستعادة اتظبطت: مفيش خانة كبيرة على الفاضي، والزرارايب بقت مرتّبة.']},
  {v:'7.0.3',items:[
   'زرار «اعمل كلمة سر جديدة» اللي كان مفتوح على شاشة الدخول اتقفل خلاص.',
   'الاستعادة بقت بكود الاستعادة اللي معاك، أو بحساب جوجل - وبيسألك كلمة سر جوجل نفسها، مش بيمشي على الجلسة المفتوحة.',
@@ -3307,12 +3334,12 @@ function empDel(id){var e=auth.emps.find(function(x){return x.id===id});if(!e)re
  ask('حذف الموظف «'+(e.name||e.user)+'»؟ مش هيقدر يدخل البرنامج تاني.',function(){auth.emps=auth.emps.filter(function(x){return x.id!==id});saveAuth();lg('حذف موظف','',e.name||e.user);save();empSync();empList();toast('اتحذف الموظف')},'حذف','dng')}
 function empEdit(id){if(!Array.isArray(auth.emps))auth.emps=[];var ex=id?auth.emps.find(function(x){return x.id===id}):null,P=(ex&&ex.perms)||{};
  var chk=PERMS.map(function(x){return '<label class="chk"><input type="checkbox" id="emc_'+x[0]+'"'+(P[x[0]]?' checked':'')+'>'+x[1]+'</label>'}).join('');
- dlg(ex?'تعديل الموظف':'إضافة موظف','<label>الاسم (بيظهر في الشاشة)</label><input id="emN" value="'+esc(ex?(ex.name||ex.user):'')+'"><label>اسم المستخدم (للدخول)</label><input id="emU" class="en" autocomplete="off" value="'+esc(ex?ex.user:'')+'"><label>كلمة السر'+(ex?' (سيبها فاضية لو مش عايز تغيّرها)':'')+'</label><input id="emP" type="password" autocomplete="new-password"><label>تأكيد كلمة السر</label><input id="emP2" type="password" autocomplete="new-password"><label style="margin-top:10px">الصلاحيات</label><div style="color:var(--mute);font-size:12.5px;margin-bottom:2px">من غير أي اختيار: الموظف يشوف بس من غير أي تعديل.</div>'+chk+'<div id="emErr" style="color:var(--red);font-size:13px;min-height:20px;margin-top:6px"></div>',
+ dlg(ex?'تعديل الموظف':'إضافة موظف','<label>اسم الموظف</label><input id="emN" value="'+esc(ex?(ex.name||ex.user):'')+'"><label>كلمة السر'+(ex?' (سيبها فاضية لو مش عايز تغيّرها)':'')+'</label><input id="emP" type="password" autocomplete="new-password"><label>تأكيد كلمة السر</label><input id="emP2" type="password" autocomplete="new-password"><label style="margin-top:10px">الصلاحيات</label><div style="color:var(--mute);font-size:12.5px;margin-bottom:2px">من غير أي اختيار: الموظف يشوف بس من غير أي تعديل.</div>'+chk+'<div id="emErr" style="color:var(--red);font-size:13px;min-height:20px;margin-top:6px"></div>',
  [['رجوع','',function(){empList();return false}],['حفظ','',function(){
-  var g=function(k){return document.getElementById('em'+k).value},er=document.getElementById('emErr'),u=g('U').trim(),nm=g('N').trim()||u,pw=g('P');
-  if(u.length<3){er.textContent='اسم المستخدم 3 حروف على الأقل';return false}
-  if(u===auth.user){er.textContent='اسم الدخول ده هو اسم المدير. اختار اسم تاني';return false}
-  if(auth.emps.some(function(x){return x.user===u&&(!ex||x.id!==ex.id)})){er.textContent='اسم الدخول ده موجود لموظف تاني';return false}
+  var g=function(k){return document.getElementById('em'+k).value},er=document.getElementById('emErr'),nm=g('N').trim(),pw=g('P');
+  if(nm.length<2){er.textContent='اكتب اسم الموظف';return false}
+  if(auth.emps.some(function(x){return String(x.name||x.user||'').trim()===nm&&(!ex||x.id!==ex.id)})){er.textContent='الاسم ده موجود لموظف تاني';return false}
+  var u=(ex&&ex.user)||('emp-'+rnd(4));
   if(!ex||pw){if(pw.length<4){er.textContent='كلمة السر 4 حروف على الأقل';return false}if(pw!==g('P2')){er.textContent='كلمة السر غير متطابقة';return false}}
   var perms={};PERMS.forEach(function(x){if(document.getElementById('emc_'+x[0]).checked)perms[x[0]]=1});
   var fin=function(salt,hash){var o=ex||{id:rnd(4)};o.user=u;o.name=nm;o.salt=salt;o.hash=hash;o.perms=perms;if(!ex)auth.emps.push(o);saveAuth();lg(ex?'تعديل موظف':'إضافة موظف','',nm+' — '+permTxt(o));save();empSync();empList();toast('تم حفظ الموظف')};
