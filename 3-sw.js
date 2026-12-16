@@ -1,6 +1,6 @@
 /* Pharmacy offline shell. Network first for every supported app URL. */
 'use strict';
-var CACHE='pharmacy-shell-4.0.1';
+var CACHE='pharmacy-shell-4.0.2';
 var ASSETS=['index.html','manifest.webmanifest','ShamelSans.ttf','icon.png','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 var scope=new URL(self.registration.scope);
 var shell=new URL('index.html',scope).href;

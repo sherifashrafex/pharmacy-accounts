@@ -754,8 +754,8 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
  <link rel="apple-touch-icon" href="apple-touch-icon.png">
- <meta name="version" content="4.0.1">
- <script>window.PHARMACY_BUILD_VERSION='4.0.1';</script>
+ <meta name="version" content="4.0.2">
+ <script>window.PHARMACY_BUILD_VERSION='4.0.2';</script>
 </head>
 <body class="locked">
 <div id="lock" style="display:none"></div>
@@ -1108,6 +1108,36 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     });
   }
 
+  /* Which fields stop a merge, so the app can name them instead of leaving a stopped sync.
+     Walks the same rules as uniteValue and returns up to five {path, here, there} leaves. */
+  function diffFields(base, a, b) {
+    var out = [];
+    function note(baseV, aV, bV, path, depth) {
+      if (out.length >= 5 || depth > 4) return;
+      if (uniteValue(baseV, aV, bV) !== NO_MERGE) return;
+      if (isPlain(baseV) && isPlain(aV) && isPlain(bV)) {
+        var keys = {};
+        [baseV, aV, bV].forEach(function (o) { Object.keys(o).forEach(function (k) { keys[k] = 1; }); });
+        Object.keys(keys).forEach(function (k) { note(baseV[k], aV[k], bV[k], path.concat([k]), depth + 1); });
+        return;
+      }
+      if (Array.isArray(baseV) && Array.isArray(aV) && Array.isArray(bV)) {
+        var bm = {}, am = {}, lm = {};
+        baseV.forEach(function (x) { if (hasId(x)) bm[String(x.id)] = x; });
+        aV.forEach(function (x) { if (hasId(x)) am[String(x.id)] = x; });
+        bV.forEach(function (x) { if (hasId(x)) lm[String(x.id)] = x; });
+        Object.keys(bm).forEach(function (id) {
+          if (!am[id] || !lm[id]) return;            // a row gone on one side is the missing-row question
+          note(bm[id], am[id], lm[id], path.concat(['#' + id]), depth + 1);
+        });
+        return;
+      }
+      out.push({ path: path, here: bV === undefined ? null : bV, there: aV === undefined ? null : aV });
+    }
+    if (isPlain(base) && isPlain(a) && isPlain(b)) note(base, a, b, [], 0);
+    return out;
+  }
+
   /* ------------------------------------------------------------ year closing
      A year close used to carry a fresh random id on every device, so closing the
      same year on two devices left two «رصيد مرحّل» rows and two archive rows, and
@@ -1304,12 +1334,23 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   function uniteMap(base, a, b, tombA, tombB) {
     if (!isPlain(base)) return NO_MERGE;
     var kb = Object.keys(b), ka = Object.keys(a), bk = Object.keys(base), out = {}, i, k;
+    var settled = {};
     for (i = 0; i < bk.length; i++) {              // a key the last shared copy had is gone on one side
       k = bk[i];
-      if (!Object.prototype.hasOwnProperty.call(a, k) || !Object.prototype.hasOwnProperty.call(b, k)) return NO_MERGE;
+      var ha = Object.prototype.hasOwnProperty.call(a, k), hb = Object.prototype.hasOwnProperty.call(b, k);
+      if (ha && hb) continue;
+      /* A field one device cleared (a payment term, a phone, a note) is a decision, not a
+         disagreement: compare the missing side as empty. Clearing wins when the other side
+         still holds the shared value; if the other side changed it, the rules below still
+         refuse and the person is asked. */
+      var uv = uniteValue(base[k], ha ? a[k] : undefined, hb ? b[k] : undefined, tombA, tombB);
+      if (uv === NO_MERGE) return NO_MERGE;
+      if (uv !== undefined) out[k] = uv;
+      settled[k] = 1;
     }
     for (i = 0; i < kb.length; i++) {              // this device's key order, so the file reads the same
       k = kb[i];
+      if (settled[k]) continue;
       if (!Object.prototype.hasOwnProperty.call(a, k)) { out[k] = b[k]; continue; }   // new on this device
       var v = uniteValue(base[k], a[k], b[k], tombA, tombB);
       if (v === NO_MERGE) return NO_MERGE;
@@ -1317,6 +1358,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     }
     for (i = 0; i < ka.length; i++) {              // added by the other device
       k = ka[i];
+      if (settled[k]) continue;
       if (!Object.prototype.hasOwnProperty.call(out, k)) out[k] = a[k];
     }
     return out;
@@ -1503,7 +1545,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   Drive.prototype._do = async function (method, url, opts) {
     var res;
     try { res = await this.request(method, url, opts || {}); }
-    catch (e) { throw SyncError('network', (e && e.message) || 'network error', e); }
+    catch (e) { if (e && e.isSyncError) throw e; throw SyncError('network', (e && e.message) || 'network error', e); }
     if (!res || typeof res.status !== 'number') throw SyncError('network', 'no response');
     if (res.status === 0 || res.status === 408 || res.status === 429 || res.status >= 500) {
       throw SyncError(res.status === 401 ? 'auth' : 'network', 'HTTP ' + res.status, res);
@@ -1561,7 +1603,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   GoogleDrive.prototype._do = async function (method, url, opts) {
     var res;
     try { res = await this.request(method, url, opts || {}); }
-    catch (e) { throw SyncError('network', (e && e.message) || 'network error', e); }
+    catch (e) { if (e && e.isSyncError) throw e; throw SyncError('network', (e && e.message) || 'network error', e); }
     if (!res || typeof res.status !== 'number') throw SyncError('network', 'no response');
     if (res.status === 0 || res.status === 408 || res.status === 429 || res.status >= 500) {
       throw SyncError(res.status === 401 ? 'auth' : 'network', 'HTTP ' + res.status, res);
@@ -1848,6 +1890,9 @@ body.has-banner .topbar{top:var(--bkH,52px)}
       pending: this._dirtyLocal === true ? true : this._status.pending
     });
     if(code==='race'||code==='diverged'||code==='dup'){this._clearTimers();this._queued=false;this._blocked=true;}
+    /* A sign-in that expired is not retried on a timer: Google answers that with a login
+       window, and a timer has no tap behind it. The app waits for «مزامنة الآن». */
+    else if(code==='auth'){this._clearTimers();this._queued=false;}
     else this._schedule(this.retry[Math.min(this._fails - 1, this.retry.length - 1)]);
     return { result: net ? 'offline' : 'error', error: e, code: code };
   };
@@ -2142,7 +2187,12 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
            this one on the device and the other in the recovery file. */
         var ask = this._ask(baseDoc, text, remote.text);
         if (ask) return this._done('conflict', { conflict: Object.assign({ name: saved.name, at: this.now(), kept: 'local', unique: true }, ask) });
-        // A missing base (e.g. >300k chars) or an unmergeable change must not choose a winner.
+        /* Nothing is written and nothing is dropped, and the sync keeps running: the field
+           that stopped the merge is named, the other copy is kept in a file, and the person
+           decides from the panel. Stopping the sync here is what left the phone with no way
+           out, so only a disagreement we cannot even name stops it. */
+        var fields = diffFields(baseDoc, parseJson(remote.text), parseJson(text));
+        if (fields.length) return this._done('conflict', { conflict: { name: saved.name, at: this.now(), kept: 'local', unique: true, missing: [], clash: { years: [], rows: [], fields: fields } } });
         throw this._recoveryError('diverged',saved);
       }
       copy = await this._saveCopy(remote.text);
@@ -2418,6 +2468,9 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
   GisAuth.prototype.token = async function (force) {
     var t = this._read();
     if (!force && t && t.expires_at && t.expires_at > Date.now()) return t.access_token;
+    /* Never from a timer or a page load: when Google needs a person, it opens a login
+       window, and that is only fair as an answer to a tap the person made. */
+    if (!this._gesture) throw SyncError('auth', 'محتاج تدوس «مزامنة الآن» عشان تجدد الدخول');
     var r = await this._request('');                       // silent when his Google session is live
     return (await this._save(r, t)).access_token;
   };
@@ -2426,6 +2479,7 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
   GisAuth.prototype.silent = async function () {
     var t = this._read();
     if (t && t.expires_at && t.expires_at > Date.now()) return t.access_token;
+    if (!this._gesture) return null;                       // no tap behind it: do not ask Google
     try { var r = await this._request(''); return (await this._save(r, t)).access_token; }
     catch (e) { return null; }
   };
@@ -2604,7 +2658,7 @@ function flushSave(){
  }
  if(ok)schedBackup();return ok;
 }
-if(window.__PHARMACY_TEST__)window.__pharmTest={save:save,flush:flushSave,dirty:function(){return _dirty},tries:function(){return _svTry},src:function(){return _src},corrupt:function(){return _corrupt},mirror:function(){return _mirror},data:function(){return db},setData:function(d){db=cleanDb(d);render();save()},elev:function(){return ELEV},elevLeft:function(){return ELEV_UNTIL-Date.now()},elevTo:function(ms){ELEV_UNTIL=Date.now()+ms},restore:function(txt){restoreTxt(txt)},bkSaveNow:function(j,k){return bkSaveNow(j,k)},syncConnected:function(){syncAccount={email:'t@example.com',name:'t'};syRender()},syncConflict:function(name,unique,missing){syncStatus={phase:name?'conflict':'ok',lastResult:name?'conflict':'none',conflict:name?{name:String(name),unique:unique!==false,missing:missing||[]}:null};syRender()},conflictShown:function(){return syncConflictShown()},conflictHidden:function(){return syncHiddenConflict()}};
+if(window.__PHARMACY_TEST__)window.__pharmTest={save:save,flush:flushSave,dirty:function(){return _dirty},tries:function(){return _svTry},src:function(){return _src},corrupt:function(){return _corrupt},mirror:function(){return _mirror},data:function(){return db},setData:function(d){db=cleanDb(d);render();save()},elev:function(){return ELEV},elevLeft:function(){return ELEV_UNTIL-Date.now()},elevTo:function(ms){ELEV_UNTIL=Date.now()+ms},restore:function(txt){restoreTxt(txt)},bkSaveNow:function(j,k){return bkSaveNow(j,k)},syncConnected:function(){syncAccount={email:'t@example.com',name:'t'};syRender()},syncConflict:function(name,unique,missing){syncStatus={phase:name?'conflict':'ok',lastResult:name?'conflict':'none',conflict:name?{name:String(name),unique:unique!==false,missing:missing||[]}:null};syRender()},conflictShown:function(){return syncConflictShown()},conflictHidden:function(){return syncHiddenConflict()},conflictFields:function(name,fields){syncStatus={phase:'conflict',lastResult:'conflict',conflict:{name:String(name),unique:true,missing:[],clash:{years:[],rows:[],fields:fields||[]}}};syRender()}};
 function calcVal(v){
  var s=String(v==null?'':v).trim().replace(/[٠-٩۰-۹]/g,function(c){var n=c.charCodeAt(0);return n-(n<1776?1632:1776)}).replace(/[×xX]/g,'*').replace(/÷/g,'/');
  if(!s||s.length>160||/\d\s+\d/.test(s))return NaN;
@@ -4050,7 +4104,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='4.0.1',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='4.0.2',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -4156,6 +4210,10 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'4.0.2',items:[
+  'المزامنة ما بقتش تقف لما تمسح مدة السداد أو التليفون أو المندوب أو الملاحظة من حساب: الحقل اللي بيتفضّى بيتحسب قرار منك، والتعديل بيتدمج بدل ما يوقف المزامنة.',
+  'لو المزامنة محتاجة قرارك، البانل بيقولك اسم الحقل اللي مختلف في أنهي حساب جنب اسم النسخة المحفوظة، وتختار القيمة اللي هنا ولا اللي في النسخة التانية بضغطة — والمزامنة بتفضل شغالة.',
+  'على الموبايل: طلب تسجيل دخول Google بقى بيحصل بس لما تدوس «مزامنة الآن» أو ⟳، مش لوحده مع كل محاولة، والحالة بتقول «محتاج تسجيل دخول تاني» بدل «جاهز».']},
  {v:'4.0.1',items:[
   'المزامنة على الموبايل بقت متفعّلة فعلاً: الصفحة بقى فيها إعدادات Google Drive اللي كانت ناقصة، ومفيش «المزامنة مش متاحة» تاني.',
   'لوحة المزامنة كلها عن Google Drive: العنوان والملاحظة وحالة الاتصال.',
@@ -4482,6 +4540,34 @@ function syncSettle(m,keep){var c=syncStatus&&syncStatus.conflict,segs=m&&m.segs
    if(p.k==='tx'){var ac=syncRowFind(segs.slice(0,-1));(db.trash=db.trash||[]).push({k:'tx',ts:Date.now(),aid:(ac&&ac.id)||'',an:(ac&&ac.name)||'',tx:p.arr[i]})}
    p.arr.splice(i,1);break}}}
  if(c&&c.name)syncHideConflict(c.name);save();render();syRender()}
+/* اسم الحقل اللي مختلف، بلغة المستخدم، جنب اسم النسخة */
+var SYNC_FIELD_NAMES={name:'الاسم',phone:'التليفون',rep:'المندوب',memo:'الملاحظة',term:'مدة السداد',tu:'وحدة المدة',kind:'النوع',pname:'اسم البرنامج',logo:'الشعار',grace:'مدة السماح',amount:'المبلغ',date:'التاريخ',type:'نوع الحركة',note:'ملاحظة الحركة',no:'رقم الحركة',pm:'طريقة الدفع',chq:'تاريخ الشيك',carried:'الرصيد المرحّل',users:'المستخدمين',archive:'الأرشيف'};
+function syncFieldLabel(f){
+ var p=(f&&f.path)||[],key=String(p[p.length-1]||''),nm=SYNC_FIELD_NAMES[key]||key,row='';
+ try{
+  if(p[0]==='accounts'&&p[1]&&String(p[1]).charAt(0)==='#'){var id=String(p[1]).slice(1),a=db.accounts.filter(function(x){return String(x.id)===id})[0];if(a)row=' في حساب '+a.name}
+ }catch(e){}
+ return '«'+nm+'»'+row;
+}
+function syncFieldVal(v){if(v===null||v===undefined||v==='')return 'فاضي';if(typeof v==='object')return 'قيمة مختلفة';return String(v)}
+/* الحل بضغطة: القيمة المختارة بتتكتب هنا، والدمج بعدها بيلاقي النسختين متفقين فبيكمّل */
+function syncPickFields(which){
+ var c=syncStatus&&syncStatus.conflict,fs=c&&c.clash&&c.clash.fields;if(!fs||!fs.length)return;
+ fs.forEach(function(f){
+  var p=(f.path||[]).slice(),key=p[p.length-1];if(!key)return;
+  var v=(which==='there')?f.there:f.here;
+  if(p[0]==='accounts'&&p[1]&&String(p[1]).charAt(0)==='#'){
+   var id=String(p[1]).slice(1),acc=db.accounts.filter(function(x){return String(x.id)===id})[0];
+   if(!acc||(v&&typeof v==='object'))return;
+   if(v===null||v===undefined)delete acc[key];else acc[key]=v;
+  } else if(p.length===1&&!(v&&typeof v==='object')){
+   if(v===null||v===undefined)delete db[key];else db[key]=v;
+  }
+ });
+ if(c.name)syncHideConflict(c.name);
+ save();render();syRender();
+ setTimeout(function(){try{syncNow()}catch(e){}},60);
+}
 /* قرار بيتاخد بضغطة: القيمة المختارة بتتكتب في الصف هنا، وبتتسجل في «picks» بالوقت،
    والدمج بيكتبها في النسختين قبل ما يقارن — فالسؤال ما بيرجعش تاني. */
 function syncPickClash(which){
@@ -4521,17 +4607,17 @@ function syncAccountNow(){
 function syncTokenFresh(){
  try{var t=JSON.parse(localStorage.getItem('pharmacy-sync-tokens')||'null');return !!(t&&t.expires_at&&t.expires_at>Date.now())}catch(e){return false}
 }
-/* أول لمسة كخطة احتياطية بس: بنحاول التجديد الصامت الأول من غير أي لمسة. */
-function syncArmGesture(){
- var e=syncBuild();if(!e)return false;
- e.enabled=true;
- var once=function(){
-  document.removeEventListener('pointerdown',once,true);document.removeEventListener('keydown',once,true);
-  e.runNow().then(function(){syRender()}).catch(function(){syRender()});
- };
- document.addEventListener('pointerdown',once,true);document.addEventListener('keydown',once,true);
- return true;
+/* مفيش طلب توكن من غير لمسة صريحة: الزرار اللي بيجدد الدخول هو «مزامنة الآن» أو ⟳. */
+function syncArmGesture(){return false}
+function syncGesture(){
+ try{
+  if(!syncAuth)return;
+  syncAuth._gesture=true;
+  if(syncGesture._t)clearTimeout(syncGesture._t);
+  syncGesture._t=setTimeout(function(){try{syncAuth._gesture=false}catch(e){}},20000);
+ }catch(e){}
 }
+function syncGestureOff(){try{if(syncAuth){syncAuth._gesture=false;if(syncGesture._t)clearTimeout(syncGesture._t)}}catch(e){}}
 /* تجديد صامت للتوكن من غير لمسة: نفس الطلب اللي جوجل بترجّعه صامت طول ما الجلسة شغالة. */
 function syncTrySilent(){
  return new Promise(function(res){
@@ -4548,13 +4634,12 @@ function syncStartQuiet(){
   if(!syncStatus||syncStatus.phase==='off')syncStatus={phase:'idle'};
   /* الكمبيوتر (bridge) مالوش نوافذ، وكذلك مزامنة مايكروسوفت: بيبدأوا على طول. */
   if(syncBridge||!syncGoogle||syncTokenFresh())return syncStart();
+  /* على الموبايل التوكن بيموت كل ساعة، ومفيش تجديد من غير لمسة: بنقول «محتاج دخول»
+     وبنستنى «مزامنة الآن» بدل ما نفتح نافذة دخول جوجل لوحدنا مع كل محاولة. */
+  syncStatus={phase:'auth',code:'auth',error:'',lastResult:'none',pending:false};
   var e=syncBuild();if(!e)return false;
-  e.enabled=true;syRender();
-  /* على الموبايل: بنجرّب التجديد الصامت فورًا بدل ما نستنى لمسة، واللمسة احتياطي لو المتصفح رفض. */
-  return syncTrySilent().then(function(ok){
-   if(ok){return e.runNow().then(function(){syRender()}).catch(function(){syRender()})}
-   syncArmGesture();return true;
-  });
+  e.enabled=true;syRender();syncChip();
+  return true;
  });
 }
 function syncStart(){
@@ -4569,6 +4654,7 @@ function syncStart(){
 function syncStop(){if(syncEngine)syncEngine.setEnabled(false);syRender()}
 function syncConnect(){
  if(!syncIsConfigured()){notify('إعدادات مزامنة Google Drive مش موجودة في النسخة دي');return}
+ syncGesture();
  if(syncBridge&&syncBridge.connect){
   var b=document.getElementById('syConnect');
   if(b){b.disabled=true;b.textContent='جاري فتح صفحة الدخول…'}
@@ -4601,6 +4687,7 @@ function syncDisconnect(){
 }
 function syncNow(){
  if(!syncIsConfigured()||!syncIsOn()){notify('المزامنة مش متصلة');return}
+ syncGesture();
  syncAccountNow().then(function(acc){
   if(acc)syncAccount=acc;
   var e=syncBuild();if(!e)return null;
@@ -4649,6 +4736,7 @@ function syncChip(){
 /* زرار التحديث: بيزامن فورًا، بيفك الوقفة زي «مزامنة الآن»، وبيقول النتيجة بالظبط. */
 function syncRefreshNow(){
  if(!syncIsConfigured()||!syncIsOn()){notify('المزامنة مش متصلة');return}
+ syncGesture();
  var rb=document.getElementById('syncRefresh');if(rb)rb.classList.add('busy');
  Promise.resolve().then(function(){
   return syncAccountNow().then(function(acc){
@@ -4677,7 +4765,7 @@ function syncPhaseText(){
  if(p==='offline')return 'مفيش اتصال — هيتم الرفع أول ما النت يرجع';
  if(p==='idle')return 'جاهز للتزامن';
  if(p==='choice')return 'تم تأجيل الاختيار. اضغط «مزامنة الآن» لما تبقى جاهز تختار النسخة.';
- if(p==='auth')return 'محتاج تسجيل دخول تاني';
+ if(p==='auth')return 'محتاج تسجيل دخول تاني — دوس «مزامنة الآن»';
  if(p==='error'){if(syncStatus.code==='race'||syncStatus.code==='diverged'||syncStatus.code==='dup')return 'المزامنة وقفت لتفادي ضياع البيانات. راجع النسختين قبل ما تكمل.';if(syncStatus.code==='local')return 'المزامنة مستنية حفظ البيانات على الجهاز.';return 'آخر محاولة فشلت — البرنامج بيحاول تاني لوحده'}
  return 'المزامنة متوقفة';
 }
@@ -4712,6 +4800,15 @@ function syRender(){
       +'<button class="sec" data-cyt="1" style="width:auto;display:inline-block;padding:4px 12px;font-size:12px">استخدم القيمة في النسخة التانية'+(y0?' ('+fmt(y0.there)+')':(r0?' ('+fmt(r0.there.amount)+')':''))+'</button>'
       +'<button class="sec" data-cbh="1" style="width:auto;display:inline-block;font-size:11.5px;padding:2px 9px">إخفاء</button></div>'
       +'<div style="margin-top:6px;font-size:11px;color:var(--mute)">مفيش حاجة اتغيرت ولا اتشالت. النسخة التانية محفوظة في ملف '+esc(cf.name)+'</div></div>';
+   } else if(cl&&cl.fields&&cl.fields.length){
+    var f0=cl.fields[0];
+    h+='<div style="margin-top:8px;line-height:1.9;font-size:12.5px;border-top:1px solid var(--line);padding-top:8px"><b>محتاج قرارك:</b> '+esc(syncFieldLabel(f0))+' مختلف — هنا <b class="num">'+esc(syncFieldVal(f0.here))+'</b> وفي النسخة التانية <b class="num">'+esc(syncFieldVal(f0.there))+'</b>'
+      +(cl.fields.length>1?' <small style="color:var(--mute)">(وفي '+(cl.fields.length-1)+' غيرها)</small>':'')
+      +'<div style="margin-top:7px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">'
+      +'<button class="sec" data-cfh="1" style="width:auto;display:inline-block;padding:4px 12px;font-size:12px">استخدم اللي هنا</button>'
+      +'<button class="sec" data-cft="1" style="width:auto;display:inline-block;padding:4px 12px;font-size:12px">استخدم اللي في النسخة التانية</button>'
+      +'<button class="sec" data-cbh="1" style="width:auto;display:inline-block;padding:2px 9px;font-size:11.5px">إخفاء</button></div>'
+      +'<div style="margin-top:6px;font-size:11px;color:var(--mute)">مفيش حاجة اتغيرت ولا اتشالت، والمزامنة شغالة. النسخة التانية محفوظة في ملف '+esc(cf.name)+'</div></div>';
    } else if(m){
     var here=(m.gone==='here');
     h+='<div style="margin-top:8px;line-height:1.9;font-size:12.5px;border-top:1px solid var(--line);padding-top:8px">'
@@ -4732,6 +4829,10 @@ function syRender(){
  if(cyh)cyh.onclick=function(){syncPickClash('here')};
  var cyt=box.querySelector('[data-cyt]');
  if(cyt)cyt.onclick=function(){syncPickClash('there')};
+ var cfh=box.querySelector('[data-cfh]');
+ if(cfh)cfh.onclick=function(){syncPickFields('here')};
+ var cft=box.querySelector('[data-cft]');
+ if(cft)cft.onclick=function(){syncPickFields('there')};
  var cbtn=box.querySelector('[data-cbh]');
  if(cbtn)cbtn.onclick=function(){var c=syncStatus&&syncStatus.conflict;if(c&&c.name)syncHideConflict(c.name);syRender()};
  var cbr=box.querySelector('[data-cbr]');
@@ -4749,7 +4850,7 @@ function syncBoot(){
  if(c){c.onclick=syncConnect;c.textContent='الاتصال بحساب '+(syncGoogle?'Google':'Microsoft')}
  if(nt)nt.textContent='الملف بيتحفظ جوه Google Drive في مجلد «حسابات الصيدلية». البرنامج بيشوف بس الملفات اللي عملها بنفسه.';
  var s=document.getElementById('syOn');if(s)s.onchange=function(){
-  if(s.checked){syncSetOn(true);syncStart().then(function(ok){if(!ok)syRender()})}
+  if(s.checked){syncSetOn(true);syncGesture();syncStart().then(function(ok){if(!ok)syRender()})}
   else{syncSetOn(false);if(syncEngine)syncEngine.setEnabled(false);syRender()}
  };
  var n=document.getElementById('syNow');if(n)n.onclick=syncNow;
