@@ -653,7 +653,7 @@ body.locked #lock{display:flex}
 
 /* ---------- permission gates ---------- */
 body.p-notx [data-qt],body.p-notx #qslot,body.p-notx.p-noedit #entry,body.p-notx #entry:not(.editing),
-body.p-noedit [data-edit],body.p-nodel [data-del],body.p-nodelacc #delAcc,body.p-noacc [data-addacc],body.p-noacc #editAccBtn{display:none!important}
+body.p-noedit [data-edit],body.p-noedit [data-move],body.p-nodel [data-del],body.p-nodel [data-move],body.p-nodelacc #delAcc,body.p-noacc [data-addacc],body.p-noacc #editAccBtn{display:none!important}
 body.isemp .stabs button[data-st="b"],body.isemp .stabs button[data-st="d"],body.isemp .stabs button[data-st="s"],body.isemp .stabs button[data-st="o"],
 body.isemp .spg[data-sp="b"],body.isemp .spg[data-sp="d"],body.isemp .spg[data-sp="s"],body.isemp .spg[data-sp="o"]{display:none!important}
 #syStat .fn{font-family:ui-monospace,Consolas,monospace;direction:ltr;display:inline-block;font-weight:700;background:var(--hov);border-radius:4px;padding:0 4px}
@@ -2743,6 +2743,9 @@ function parseDate(v){v=dig(v);if(!v)return '';var p=v.split(/\D+/).filter(Boole
 function wdUpd(el){var w=el.parentNode.querySelector('.wd');if(w)w.textContent=dayName(parseDate(el.value))}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+/* التاريخ الأساسي عند تسجيل حركة جديدة: امبارح، لأن معظم الطلبيات بتتجهز من آخر اليوم اللي قبله بالليل */
+function yday(){var d=new Date();d.setDate(d.getDate()-1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function entryDate(t){return (typeof ld!=='undefined'&&ld&&ld[t])||yday()}
 var FUTURE_DATE='التاريخ ده في المستقبل. اختار تاريخ النهارده أو يوم قبله.';
 function pastDate(d){return okDate(d)&&d<=today()}
 function posted(a,cutoff){cutoff=cutoff||today();return a.tx.filter(function(t){return !t.dateReview&&t.date<=cutoff})}
@@ -2785,7 +2788,7 @@ function inRange(t){return !(from&&t.date<from)&&t.date<=(to||today())}
 function statementRows(a){var open=0,run=0,list=[],sum={inv:0,ret:0,pay:0};sorted(a).forEach(function(t){var d=sign(t);if(t.date>(to||today()))return;run=r2(run+d);if(from&&t.date<from){open=run;return}list.push({t:t,run:run});var k=t.type==='open'?(t.amount>=0?'inv':'pay'):t.type;sum[k]=r2(sum[k]+Math.abs(t.amount))});return {open:open,last:run,list:list,sum:sum}}
 
 function form(p,title,btn,noLabel,type){
- return '<div class="card"><h2>'+title+'</h2><div class="row"><div class="f"><label>'+noLabel+'</label><input id="'+p+'No"></div><div class="f"><label>التاريخ</label><input class="en" inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" id="'+p+'Date" value="'+(ld[p]||today())+'"></div></div><div class="row"><div class="f"><label>المبلغ</label><input class="en" inputmode="decimal" placeholder="0.00" id="'+p+'Amt"></div><div class="f"><label>ملاحظة</label><input id="'+p+'Note"></div></div></div>';
+ return '<div class="card"><h2>'+title+'</h2><div class="row"><div class="f"><label>'+noLabel+'</label><input id="'+p+'No"></div><div class="f"><label>التاريخ</label><input class="en" inputmode="numeric" placeholder="YYYY-MM-DD" maxlength="10" id="'+p+'Date" value="'+entryDate(p)+'"></div></div><div class="row"><div class="f"><label>المبلغ</label><input class="en" inputmode="decimal" placeholder="0.00" id="'+p+'Amt"></div><div class="f"><label>ملاحظة</label><input id="'+p+'Note"></div></div></div>';
 }
 
 function statement(a){
@@ -2796,7 +2799,7 @@ function statement(a){
  var rowH=function(x,btn){var q=x.t,ck=q.type==='open'?(q.amount>=0?'inv':'pay'):q.type,av=Math.abs(q.amount);
   return '<tr><td>'+D(q.date)+'</td><td>'+NAME[q.type]+pmTxt(q)+(q.note?' - '+esc(q.note):'')+'</td><td>'+esc(q.no)+'</td>'+
   ['inv','ret','pay'].map(function(k){return '<td class="c-'+k+'" data-label="'+NAME[k]+'">'+(ck===k?fmt(av):'')+'</td>'}).join('')+
-  '<td data-label="الرصيد"><b>'+fmt(x.run)+'</b></td><td class="np rowActions">'+(btn?'<button class="del ed" data-edit="'+q.id+'">تعديل</button><button class="del" data-del="'+q.id+'">حذف</button>':'')+'</td></tr>'};
+  '<td data-label="الرصيد"><b>'+fmt(x.run)+'</b></td><td class="np rowActions">'+(btn?'<button class="del ed" data-edit="'+q.id+'">تعديل</button>'+(q.type==='open'?'':'<button class="del ed" data-move="'+q.id+'">نقل</button>')+'<button class="del" data-del="'+q.id+'">حذف</button>':'')+'</td></tr>'};
  if(!list.length&&!from)h+='<tbody><tr><td colspan="8" class="empty">'+emp('لا توجد حركات بعد','سجّل أول فاتورة أو دفعة من الخانة اللي فوق')+'</td></tr></tbody>';
  else{
   /* على الشاشة: الأحدث فوق | في الطباعة والـPDF: الأقدم فوق (ترتيب طبيعي) */
@@ -2815,7 +2818,7 @@ function listOf(a,type){
  var h='<div class="tw mobileRowsWrap"><table class="mobileRows"><thead><tr><th>التاريخ</th><th>المبلغ</th><th>'+LB[type]+'</th><th>ملاحظة</th><th class="np"></th></tr></thead>';
  var hN=(!pgAll&&l.length>PGN+20)?l.length-PGN:0;
  l.forEach(function(q){sum+=Math.abs(q.amount)});
- var rowH=function(q,btn){var av=Math.abs(q.amount);return '<tr><td>'+D(q.date)+'</td><td class="c-'+type+'" data-label="المبلغ">'+fmt(av)+'</td><td>'+(q.type==='open'?'رصيد سابق':esc(q.no))+'</td><td>'+esc(q.note)+'</td><td class="np">'+(btn?'<button class="del ed" data-edit="'+q.id+'">تعديل</button><button class="del" data-del="'+q.id+'">حذف</button>':'')+'</td></tr>'};
+ var rowH=function(q,btn){var av=Math.abs(q.amount);return '<tr><td>'+D(q.date)+'</td><td class="c-'+type+'" data-label="المبلغ">'+fmt(av)+'</td><td>'+(q.type==='open'?'رصيد سابق':esc(q.no))+'</td><td>'+esc(q.note)+'</td><td class="np">'+(btn?'<button class="del ed" data-edit="'+q.id+'">تعديل</button>'+(q.type==='open'?'':'<button class="del ed" data-move="'+q.id+'">نقل</button>')+'<button class="del" data-del="'+q.id+'">حذف</button>':'')+'</td></tr>'};
  if(!l.length)h+='<tbody><tr><td colspan="5" class="empty">'+emp('لا توجد بيانات','')+'</td></tr></tbody>';
  else{
   var scr='',prn='',k;
@@ -2839,7 +2842,7 @@ function renderMain(){
  if(!o)h+='<section class="card arDetails" id="arrearsDetails" '+(arrearsOpen?'':'hidden')+'>'+(arrearsOpen?'<h2>تفاصيل المتأخرات</h2>'+arrears(a):'')+'</section>';
  h+='<div class="card np" id="entry"><div class="erow">'+
  '<div class="f" style="flex:1 1 140px"><label>النوع</label><select id="fType"><option value="inv">فاتورة</option><option value="ret">مرتجع</option><option value="pay">دفع</option><option value="open">رصيد سابق</option></select></div>'+
- '<div class="f" style="flex:1 1 165px"><label>التاريخ<small class="wd">'+dayName(ld[ftype]||today())+'</small></label><input class="en dt" inputmode="numeric" placeholder="24 أو 24/11 أو 24/11/2026" maxlength="10" id="fDate" value="'+(ld[ftype]||today())+'"></div>'+
+ '<div class="f" style="flex:1 1 165px"><label>التاريخ<small class="wd">'+dayName(entryDate(ftype))+'</small></label><input class="en dt" inputmode="numeric" placeholder="24 أو 24/11 أو 24/11/2026" maxlength="10" id="fDate" value="'+entryDate(ftype)+'"></div>'+
  '<div class="f" style="flex:1 1 140px"><label>المبلغ</label><input class="en" inputmode="decimal" placeholder="0.00" id="fAmt"></div>'+
  '<div class="f" style="flex:1 1 140px"><label id="fNoL">رقم الفاتورة</label><input id="fNo"></div>'+
  '<div class="f" id="fPmW" style="flex:1 1 120px;display:none"><label>طريقة الدفع</label><select id="fPm"><option value="">كاش</option><option value="trf">تحويل</option></select></div>'+
@@ -3049,7 +3052,7 @@ function showEntryType(type){
 function saveAll(){
  var a=acc();if(!a)return;if(editId?!can('edit'):!can('tx')){deny();return}
  var g=function(k){return document.getElementById('f'+k)};
- var type=g('Type').value,amt=r2(calcVal(g('Amt').value)),date=parseDate(g('Date').value)||today(),no=g('No').value.trim(),note=g('Note').value.trim();
+ var type=g('Type').value,amt=r2(calcVal(g('Amt').value)),date=parseDate(g('Date').value)||(editId?today():yday()),no=g('No').value.trim(),note=g('Note').value.trim();
  if(type==='open'?(isNaN(amt)||amt===0):!(amt>0)){notify(type==='open'?'اكتب مبلغ الرصيد (موجب = عليك، سالب = لك)':'اكتب مبلغًا أكبر من صفر');return}
  if(!okDate(date)){notify('اكتب التاريخ بالشكل ده: 2026-11-23');return}
  if(date>today()){notify(FUTURE_DATE);return}
@@ -3073,7 +3076,7 @@ document.getElementById('accs').onclick=function(e){
  var el=e.target.closest('[data-id]');if(!el)return;selAcc(el.dataset.id);from=to='';tab='st';editId=null;render()};
 document.getElementById('main').onclick=function(e){
  var d=e.target.dataset,id=e.target.id,cl=function(q){return e.target.closest?e.target.closest(q):null},x;
- if(cl('[data-del]')&&!can('del')||cl('[data-edit]')&&!can('edit')||id==='delAcc'&&!can('delacc')||(id==='editAccBtn'||cl('[data-addacc]'))&&!can('acc')||(id==='qOpen'||cl('[data-qt]'))&&!can('tx')){deny();return}
+ if(cl('[data-del]')&&!can('del')||cl('[data-edit]')&&!can('edit')||cl('[data-move]')&&(!can('edit')||!can('del'))||id==='delAcc'&&!can('delacc')||(id==='editAccBtn'||cl('[data-addacc]'))&&!can('acc')||(id==='qOpen'||cl('[data-qt]'))&&!can('tx')){deny();return}
  if((x=cl('[data-ddt]'))){menuSet(x.parentNode,!x.parentNode.classList.contains('open'));return}
  if((x=cl('.dd'))&&cl('.ddm')){menuSet(x,false);x.querySelector('[data-ddt]').focus({preventScroll:true})}
  if((x=cl('[data-ar-toggle]'))){
@@ -3117,6 +3120,7 @@ document.getElementById('main').onclick=function(e){
  else if(id==='clr'){from=to='';renderMain()}
  else if(id==='delAcc'){delAccount()}
  else if(id==='editAccBtn'){editAcc()}
+ else if(d.move){moveTx(d.move)}
  else if(d.del){delTx(d.del)}};
 document.getElementById('main').oninput=function(e){
  if(e.target.classList&&e.target.classList.contains('dt')){wdUpd(e.target);return}
@@ -3132,7 +3136,7 @@ document.getElementById('main').onchange=function(e){
  if(e.target.id==='dType'){hdt=e.target.value;var dr=document.getElementById('dRes');if(dr)dr.innerHTML=dayHtml();return}
  if(e.target.classList&&e.target.classList.contains('dt')&&e.target.id!=='from'&&e.target.id!=='to'){e.target.value=parseDate(e.target.value);wdUpd(e.target);return}
  if(e.target.id==='qType'){document.getElementById('qNoL').textContent=NOL[e.target.value];return}
- if(e.target.id==='fType'){setType(e.target.value);if(!editId){var fd=document.getElementById('fDate');if(fd)fd.value=ld[ftype]||today()}return}
+ if(e.target.id==='fType'){setType(e.target.value);if(!editId){var fd=document.getElementById('fDate');if(fd){fd.value=entryDate(ftype);wdUpd(fd)}}return}
  if(e.target.id==='grace'){var gv=parseInt(dig(e.target.value),10);db.grace=isNaN(gv)||gv<0?0:gv;save();renderMain();return}
  if(e.target.id==='from'||e.target.id==='to'){var f=e.target.id==='from',v=parseDate(e.target.value),msg='';
   if(v&&!okDate(v))msg='اكتب التاريخ بالشكل ده: 2026-11-23';else if(v>today())msg=FUTURE_DATE;
@@ -3151,7 +3155,7 @@ function openQuick(){
  var slot=document.getElementById('qslot');if(!slot)return;
  if(document.getElementById('quick')){closeQuick();return}
  slot.innerHTML='<div class="card np" id="quick" style="border-color:var(--g);margin-bottom:12px"><h2>إدخال سريع: عدة حركات مرة واحدة</h2>'+
- '<div class="row" style="flex-wrap:wrap;align-items:flex-end"><div class="f" style="flex:1 1 170px"><label>التاريخ (لكل السطور)<small class="wd">'+dayName(ld[ftype]||today())+'</small></label><input class="en dt" inputmode="numeric" placeholder="24 أو 24/11 أو 24/11/2026" maxlength="10" id="qDate" value="'+(ld[ftype]||today())+'"></div>'+
+ '<div class="row" style="flex-wrap:wrap;align-items:flex-end"><div class="f" style="flex:1 1 170px"><label>التاريخ (لكل السطور)<small class="wd">'+dayName(entryDate(ftype))+'</small></label><input class="en dt" inputmode="numeric" placeholder="24 أو 24/11 أو 24/11/2026" maxlength="10" id="qDate" value="'+entryDate(ftype)+'"></div>'+
  '<div class="f" style="flex:1 1 150px"><label>النوع</label><select id="qType"><option value="inv">فاتورة</option><option value="ret">مرتجع</option><option value="pay">دفع</option></select></div></div>'+
  '<div class="tw"><table><thead><tr><th>#</th><th>المبلغ</th><th id="qNoL">'+NOL[ftype]+'</th><th>ملاحظة</th></tr></thead><tbody id="qb"></tbody></table></div>'+
  '<div class="row" style="margin-top:8px;align-items:center;flex-wrap:wrap"><button class="sec" id="qAdd">+ سطر</button><span>عدد السطور: <b id="qCnt">0</b></span><span>الإجمالي: <b id="qSum">0.00</b></span><button id="qSave">حفظ الكل</button><button class="sec" id="qClose">إغلاق</button></div>'+
@@ -3177,7 +3181,7 @@ function qEnter(e){
 }
 function qSave(){
  var a=acc();if(!a)return;if(!can('tx')){deny();return}
- var type=document.getElementById('qType').value,date=parseDate(document.getElementById('qDate').value)||today();
+ var type=document.getElementById('qType').value,date=parseDate(document.getElementById('qDate').value)||yday();
  if(!okDate(date)){notify('اكتب التاريخ بالشكل ده: 2026-11-23');return}
  if(date>today()){notify(FUTURE_DATE);return}
  var items=[],rows=document.getElementById('qb').rows;
@@ -3768,6 +3772,34 @@ function curU(){return auth?(ROLE==='emp'&&EMP?(EMP.name||EMP.user):auth.user):'
 function lg(act,ac,txt){(db.log=db.log||[]).push({ts:Date.now(),act:act,acc:ac,txt:txt,u:curU()});if(db.log.length>3000)db.log.splice(0,db.log.length-3000)}
 function utoast(m){if(_localProblem&&_dirty)return;var t=document.createElement('div');t.className='np';t.style.cssText='position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--card);padding:10px 14px 10px 22px;border-radius:10px;z-index:99;display:flex;gap:14px;align-items:center;font-weight:600';t.innerHTML=esc(m)+'<button class="sec" style="padding:4px 12px">تراجع</button>';t.querySelector('button').onclick=function(){restoreT(db.trash.length-1);t.remove()};document.body.appendChild(t);setTimeout(function(){t.remove()},7000)}
 function delInfo(rows,foot){return '<div class="tw" style="margin:4px 0 10px"><table><tbody>'+rows.map(function(r){return '<tr><th style="width:38%">'+r[0]+'</th><td>'+r[1]+'</td></tr>'}).join('')+'</tbody></table></div><div style="color:var(--mute);font-size:13px">'+foot+'</div>'}
+
+/* نقل حركة لحساب تاني لو اتسجلت على مورد غلط: نفس التاريخ والمبلغ والرقم والملاحظة.
+   الحركة بتاخد معرّف جديد في الحساب الصح والقديمة بتتعلم حذف، عشان المزامنة
+   تنقلها للجهاز التاني من غير ما ترجع تتكرر في الحساب الغلط. */
+function moveTx(id){var a=acc();if(!a)return;var t=a.tx.find(function(x){return x.id===id});if(!t||t.type==='open')return;if(!can('edit')||!can('del')){deny();return}
+ var others=db.accounts.filter(function(x){return x.id!==a.id});
+ if(!others.length){notify('مفيش حساب تاني تنقل له الحركة.');return}
+ var opt=function(l){return l.slice().sort(function(x,y){return x.name.localeCompare(y.name,'ar')}).map(function(x){return '<option value="'+x.id+'">'+esc(x.name)+'</option>'}).join('')};
+ var S=others.filter(function(x){return !isO(x)}),O=others.filter(isO);
+ dlg('نقل حركة',delInfo([['من حساب','<b>'+esc(a.name)+'</b>'],['النوع','<b class="c-'+t.type+'">'+NAME[t.type]+'</b>'],['الرقم',esc(t.no||'—')],['التاريخ',D(t.date)],['المبلغ','<b>'+fmt(t.amount)+'</b>']].concat(t.note?[['ملاحظة',esc(t.note)]]:[]),'الحركة هتتنقل بنفس التاريخ والمبلغ والرقم والملاحظة، ورصيد الحسابين هيتغير على طول.')+
+  '<label style="margin-top:10px">انقلها لحساب</label><select id="mvAcc"><option value="">اختار الحساب الصح...</option>'+(S.length?'<optgroup label="الموردين">'+opt(S)+'</optgroup>':'')+(O.length?'<optgroup label="حسابات أخرى">'+opt(O)+'</optgroup>':'')+'</select>'+
+  '<div id="mvErr" style="color:var(--red);font-size:13px;min-height:20px;margin-top:6px"></div>',
+  [['إلغاء'],['نقل الحركة','',function(){
+   var sel=document.getElementById('mvAcc'),dest=db.accounts.find(function(x){return x.id===sel.value});
+   if(!dest){document.getElementById('mvErr').textContent='اختار الحساب الصح الأول';sel.focus();return false}
+   var go=function(){var old=JSON.parse(JSON.stringify(t)),nt=JSON.parse(JSON.stringify(t));nt.id=uid();nt.up=Date.now();
+    a.tx=a.tx.filter(function(x){return x.id!==id});delMark(id);dest.tx.push(nt);
+    lg('نقل حركة',a.name,fmtTx(t)+' ← '+dest.name);if(editId===id)editId=null;save();render();
+    toastUndo('اتنقلت لـ '+dest.name,function(){undoMove(a.id,dest.id,old,nt.id)})};
+   if(t.no&&dest.tx.some(function(x){return x.type===t.type&&x.no===t.no})){askW(['فيه '+NAME[t.type]+' بنفس الرقم ('+t.no+') موجودة أصلاً في حساب '+dest.name+'.'],go);return}
+   go()}]]);
+ var ms=document.getElementById('mvAcc');if(ms)ms.focus()}
+function undoMove(fromId,toId,old,newId){if(!can('edit')||!can('del'))return;
+ var from=db.accounts.find(function(x){return x.id===fromId}),to=db.accounts.find(function(x){return x.id===toId});
+ if(!from||!to){notify('الحساب مش موجود');return}
+ to.tx=to.tx.filter(function(x){return x.id!==newId});delMark(newId);
+ if(!from.tx.some(function(x){return x.id===old.id}))from.tx.push(old);
+ delUnmark(old.id);lg('تراجع عن نقل',to.name,fmtTx(old)+' ← '+from.name);save();render();toast('رجعت الحركة زي ما كانت')}
 function delTx(id){var a=acc(),t=a.tx.find(function(x){return x.id===id});if(!t)return;if(!can('del')){deny();return}
  dlg('تأكيد حذف حركة',delInfo([['الحساب','<b>'+esc(a.name)+'</b>'],['النوع','<b class="c-'+(t.type==='open'?'inv':t.type)+'">'+NAME[t.type]+'</b>'],['الرقم',esc(t.no||'—')],['التاريخ',D(t.date)],['المبلغ','<b>'+fmt(t.amount)+'</b>']].concat(t.note?[['ملاحظة',esc(t.note)]]:[]),'الحركة دي هتتشال من الحساب والرصيد هيتغير. تقدر ترجعها من سلة المحذوفات خلال 30 يوم.'),[['إلغاء'],['حذف الحركة','dng',function(){a.tx=a.tx.filter(function(x){return x.id!==id});delMark(id);(db.trash=db.trash||[]).push({k:'tx',ts:Date.now(),aid:a.id,an:a.name,tx:t});lg('حذف حركة',a.name,fmtTx(t));if(editId===id)editId=null;save();render();utoast('تم الحذف')}]])}
 function delAccount(){var a=acc();if(!a)return;if(!can('delacc')){deny();return}var t=totals(a);
@@ -4051,7 +4083,7 @@ function openQuickTx(type){
  if(!db.accounts.length){openAddAcc('sup');return}
  var cur=acc(),pre=cur?cur.id:'',inv=type==='inv';
  var opt=function(l){return l.slice().sort(function(x,y){return x.name.localeCompare(y.name,'ar')}).map(function(a){return '<option value="'+a.id+'"'+(a.id===pre?' selected':'')+'>'+esc(a.name)+'</option>'}).join('')};
- var S=sups(),O=oths(),td=today();
+ var S=sups(),O=oths(),td=entryDate(type);
  dlg(inv?'تسجيل فاتورة جديدة':'تسجيل دفع جديد','<label>الحساب</label><select id="qtAcc"><option value="">اختار المورد...</option>'+(S.length?'<optgroup label="الموردين">'+opt(S)+'</optgroup>':'')+(O.length?'<optgroup label="حسابات أخرى">'+opt(O)+'</optgroup>':'')+'</select>'+
   '<div class="qtg"><div><label>التاريخ <small class="wd">'+dayName(td)+'</small></label><input class="en dt" id="qtDate" inputmode="numeric" maxlength="10" value="'+td+'"></div>'+
   '<div><label>المبلغ</label><input class="en" id="qtAmt" inputmode="decimal" placeholder="0.00"></div>'+
@@ -4061,7 +4093,7 @@ function openQuickTx(type){
   '<div id="qtErr" style="color:var(--red);font-size:13px;min-height:20px;margin-top:6px"></div>',
   [['إلغاء'],['حفظ','',function(){
    var g=function(k){return document.getElementById('qt'+k)},er=function(m,f){g('Err').textContent=m;if(f)f.focus();return false};
-   var a=db.accounts.find(function(x){return x.id===g('Acc').value}),amt=r2(calcVal(g('Amt').value)),date=parseDate(g('Date').value)||today(),no=g('No').value.trim(),note=g('Note').value.trim();
+   var a=db.accounts.find(function(x){return x.id===g('Acc').value}),amt=r2(calcVal(g('Amt').value)),date=parseDate(g('Date').value)||yday(),no=g('No').value.trim(),note=g('Note').value.trim();
    if(!a)return er('اختار الحساب الأول',g('Acc'));
    if(!(amt>0))return er('اكتب مبلغ أكبر من صفر',g('Amt'));
    if(!okDate(date))return er('اكتب التاريخ بالشكل ده: 2026-11-23',g('Date'));if(date>today())return er(FUTURE_DATE,g('Date'));
@@ -4103,7 +4135,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='4.0.3',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='4.0.4',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -4209,6 +4241,9 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'4.0.4',items:[
+  'زرار «نقل» جديد جنب تعديل وحذف: لو سجلت فاتورة أو دفع أو مرتجع على مورد غلط، انقلها للمورد الصح بنفس التاريخ والمبلغ والرقم من غير ما تمسحها وتكتبها من أول وجديد.',
+  'التاريخ عند تسجيل حركة جديدة بقى جاهز على امبارح بدل النهارده، لأن معظم الطلبيات بتتجهز من آخر اليوم اللي قبله بالليل. تقدر تغيّره عادي لو الحركة بتاريخ تاني.']},
  {v:'4.0.2',items:[
   'المزامنة ما بقتش تقف لما تمسح مدة السداد أو التليفون أو المندوب أو الملاحظة من حساب: الحقل اللي بيتفضّى بيتحسب قرار منك، والتعديل بيتدمج بدل ما يوقف المزامنة.',
   'لو المزامنة محتاجة قرارك، البانل بيقولك اسم الحقل اللي مختلف في أنهي حساب جنب اسم النسخة المحفوظة، وتختار القيمة اللي هنا ولا اللي في النسخة التانية بضغطة — والمزامنة بتفضل شغالة.',
