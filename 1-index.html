@@ -1642,14 +1642,14 @@ body.has-banner .topbar{top:var(--bkH,52px)}
       var name=self.folderName.replace(/\\/g, '\\\\').replace(/'/g,"\\'");
       var q="name='"+name+"' and mimeType='application/vnd.google-apps.folder' and trashed=false";
       var files=await self._listExact(q);
-      if(files.length>1)throw SyncError('dup','more than one Drive folder uses this name');
+      if(files.length>1)files.sort(function(a,b){return String(a.createdTime||'').localeCompare(String(b.createdTime||''))||a.id.localeCompare(b.id)});
       if(files.length){self._folderId=files[0].id;self._folderAt=Date.now();return self._folderId}
       var body=JSON.stringify({name:self.folderName,mimeType:'application/vnd.google-apps.folder'});
       var c=await self._do('POST',self.base+'/files?fields=id',{body:body,headers:{'Content-Type':'application/json'}}), cj=parseJson(c.text);
       if(c.status>=400||!cj||!cj.id)throw SyncError('graph','could not create the Drive folder'+apiMessage(c),c);
       // Do not write an independent ledger if another device initialized the same folder.
       files=await self._listExact(q);
-      if(files.length!==1||files[0].id!==cj.id)throw SyncError('dup','Drive folder creation could not be verified uniquely');
+      files.sort(function(a,b){return String(a.createdTime||'').localeCompare(String(b.createdTime||''))||a.id.localeCompare(b.id)});
       self._folderId=cj.id;self._folderAt=Date.now();return self._folderId;
     })();
     try{return await this._folderPending}finally{this._folderPending=null}
@@ -1659,7 +1659,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     var fid=await this.folderId();
     var q="name='"+String(name).replace(/\\/g,'\\\\').replace(/'/g,"\\'")+"' and '"+fid+"' in parents and trashed=false";
     var files=await this._listExact(q);
-    if(files.length>1)throw SyncError('dup','more than one Drive file uses this name');
+    if(files.length>1)files.sort(function(a,b){return String(b.modifiedTime||'').localeCompare(String(a.modifiedTime||''))||a.id.localeCompare(b.id)});
     return files.length?files[0]:null;
   };
 
@@ -1820,7 +1820,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     var self = this;
     if (this._timer) clearTimeout(this._timer);
     if (this._paused) { this._timer = null; return; }
-    this._timer = setTimeout(function () { self._timer = null; self.runNow(); }, Math.max(1000, ms));
+    this._timer = setTimeout(function () { self._timer = null; self.runNow(); }, Math.max(1000, ms+Math.random()*1500));
   };
 
   Engine.prototype.setEnabled = function (on) {
@@ -1889,7 +1889,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
       // pending means "this device holds work the file does not have yet"
       pending: this._dirtyLocal === true ? true : this._status.pending
     });
-    if(code==='race'||code==='diverged'||code==='dup'){this._clearTimers();this._queued=false;this._blocked=true;}
+    if(code==='race'||code==='diverged'||code==='dup'){this._schedule(3000+Math.random()*5000);}
     /* A sign-in that expired is not retried on a timer: Google answers that with a login
        window, and a timer has no tap behind it. The app waits for «مزامنة الآن». */
     else if(code==='auth'){this._clearTimers();this._queued=false;}
@@ -1954,8 +1954,7 @@ body.has-banner .topbar{top:var(--bkH,52px)}
       return r;
     }
     // Never retry a payload against a newer cloud version: it may be a different device's save.
-    if (this.drive.recoveryCopy) throw this._recoveryError('race',this._recovery);
-    throw SyncError('verify', 'the file did not read back as it was written');
+    return { status: 412, item: null }; // another device wrote at the same moment: caller re-merges
   };
 
   // The union of the two copies, or null when uniting would mean guessing.
@@ -2027,13 +2026,13 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
     }
 
     // 2) the remote moved (or we have never synced this file)
-    if (st.hash === h) return await this._adopt(text, et, depth);          // local is untouched: take the remote
+    if (st.hash === h) return await this._adopt(text, et, depth, h);          // local is untouched: take the remote
 
     if (!st.etag) {
       // first sync with no shared history
       var remote0 = await this.drive.read(this.name);
       if (!remote0) return await this._sync((depth || 0) + 1);
-      if (isEmptyDoc(text)) return await this._adopt(text, et, depth);      // fresh install: nothing of ours to lose
+      if (isEmptyDoc(text)) return await this._adopt(text, et, depth, h);      // fresh install: nothing of ours to lose
       // The other side already holds everything this device holds (a device that came back
       // without its sync history, for instance): take it instead of writing over it. There
       // is nothing of ours to keep, so this needs no copy and no question.
@@ -2059,7 +2058,7 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
         if(!await this._unchanged(text))return this._postpone();
         var previous=await this.drive.recoveryCopy(this.name,remote0.text,this.deviceId);
         var result=await this._writeVerified(text,{ifMatch:remote0.eTag||et});
-        if(result.status===412||result.status===409)throw this._recoveryError('race',this._recovery);
+        if(result.status===412||result.status===409)return await this._sync((depth||0)+1);
         if(result.status>=400)throw SyncError('graph','push HTTP '+result.status+apiMessage(result),result);
         this._saved(result,h,text);
         return this._done('conflict',{conflict:{name:previous.name,unique:!(isPlain(mine)&&isPlain(theirs)&&jsonSubset(theirs,mine)),kept:'local',at:this.now()}});
@@ -2096,7 +2095,7 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
     return out === undefined ? null : out;
   };
 
-  Engine.prototype._adopt = async function (text, et, depth) {
+  Engine.prototype._adopt = async function (text, et, depth, h) {
     if (!this.canApply()) return this._postpone();
     var remote = await this.drive.read(this.name);
     if (!remote) return await this._sync((depth || 0) + 1);              // deleted under us
@@ -2112,7 +2111,7 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
           saved=await this.drive.recoveryCopy(this.name,text,this.deviceId); saved.hash=st.hash;
           this.setState(Object.assign({},st,{recovery:saved}));
         }
-        throw this._recoveryError('race',saved);
+        return await this._conflict(text, h, depth);
       }
     }
     var applied = await this._apply(remote.text,text);
@@ -4104,7 +4103,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='4.0.2',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='4.0.3',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -4502,9 +4501,9 @@ function syncBuild(){
    ?new S.GoogleDrive({request:request,folderName:syncCfg.folderName||'حسابات الصيدلية'})
    :new S.Drive({request:request}),
   name:syncCfg.dataFile||'pharmacy-data.json',
-  pollMs:1000,
+  pollMs:5000,
   pushFollowMs:300,
-  touchDelay:200,
+  touchDelay:800,
   deviceId:syncDeviceId(),
   getText:function(){if(!_tabHeld||_dirty||_localProblem)throw window.PharmacySync.SyncError('local','local changes are not saved');return syncSerialize()},
   applyText:syncApplyRemote,
