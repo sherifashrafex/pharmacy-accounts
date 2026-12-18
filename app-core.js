@@ -1568,7 +1568,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='5.0.0',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='5.0.1',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -1676,6 +1676,8 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'5.0.1',items:[
+  'إصلاح: المزامنة كانت بتقف على الأجهزة اللي فيها بيانات قديمة (شكل «المستخدمين» في الملف)، وكانت بتقول «آخر محاولة فشلت». اتظبطت وبقت تقرأ الشكل القديم والجديد.']},
  {v:'5.0.0',items:[
   'المزامنة بقت بالعمليات: كل جهاز بيكتب سجله هو لوحده على Drive، فمفيش كتابة فوق بعض ولا نسخ مكررة، والتغيير بيظهر على الجهاز التاني في حدود ثانيتين.',
   'لو حصل تعارض (زيادة ونقصان على نفس المبلغ، أو قيمة مختلفة لنفس الحقل، أو حذف ضد تعديل) البرنامج مش بيختار من نفسه: بيسجّله «معلّق» وبيوريك شاشة «حل التعارض» فيها القيمة الأصلية وقيمة كل جهاز بوقتها، وتختار قيمة الجهاز ده أو التاني أو تكتب قيمة بنفسك، أو تدمج الحسابين لو اتعملوا بنفس الاسم. القرار بيوصل للجهازين فورًا وباقي البيانات بتفضل تتزامن.',

@@ -1,4 +1,3 @@
-
 /* =====================================================================================
    حسابات الصيدلية — محرك المزامنة بالعمليات (المرحلة 1)
 
@@ -21,6 +20,7 @@ window.PharmacyOps = (function () {
   function clone(o) { return o == null ? null : JSON.parse(JSON.stringify(o)); }
   function num(v) { return typeof v === 'number' && isFinite(v); }
   function round(v) { return Math.round(v * 100) / 100; }
+  function list(v) { return Array.isArray(v) ? v : []; }
   function same(a, b) { return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b); }
 
   /* الحقول الرقمية اللي بتتزامن كفرق. أي رقم تاني بيتزامن كقيمة. */
@@ -63,19 +63,19 @@ window.PharmacyOps = (function () {
     });
     Object.keys(pa).forEach(function (id) { if (!na[id]) ops.push({ op: 'del', e: 'acc', r: id }); });
 
-    [['users', 'user'], ['trash', 'trash']].forEach(function (pair) {
-      var coll = pair[0], kind = pair[1], p1 = {}, n1 = {};
-      (prev[coll] || []).forEach(function (x) { var k = x && (x.id || x.name); if (k) p1[k] = x; });
-      (next[coll] || []).forEach(function (x) { var k = x && (x.id || x.name); if (k) n1[k] = x; });
-      Object.keys(n1).forEach(function (k) { if (!p1[k]) ops.push({ op: 'add', e: kind, r: k, p: clone(n1[k]) }); });
-      Object.keys(p1).forEach(function (k) { if (!n1[k]) ops.push({ op: 'del', e: kind, r: k }); });
-    });
+    (function () {
+      var p1 = {}, n1 = {};
+      list(prev.trash).forEach(function (x) { var k = x && (x.id || x.ts); if (k != null) p1[k] = x; });
+      list(next.trash).forEach(function (x) { var k = x && (x.id || x.ts); if (k != null) n1[k] = x; });
+      Object.keys(n1).forEach(function (k) { if (!p1[k]) ops.push({ op: 'add', e: 'trash', r: k, p: clone(n1[k]) }); });
+      Object.keys(p1).forEach(function (k) { if (!n1[k]) ops.push({ op: 'del', e: 'trash', r: k }); });
+    })();
 
     var pd = {};
     (prev.del || []).forEach(function (x) { pd[x] = 1; });
     (next.del || []).forEach(function (x) { if (!pd[x]) ops.push({ op: 'delmark', r: x }); });
 
-    ['grace', 'pname', 'logo', 'snooze', 'archive'].forEach(function (f) {
+    ['grace', 'pname', 'logo', 'snooze', 'archive', 'users'].forEach(function (f) {
       if (same(prev[f], next[f])) return;
       if (DELTA.doc[f] && num(prev[f]) && num(next[f])) ops.push({ op: 'delta', e: 'doc', f: f, o: clone(prev[f]), x: round(next[f] - prev[f]) });
       else ops.push({ op: 'set', e: 'doc', f: f, o: clone(prev[f]), n: clone(next[f]) });
@@ -127,8 +127,8 @@ window.PharmacyOps = (function () {
       row[o.f] = o.n === undefined ? null : clone(o.n);
       return true;
     }
-    if (o.e === 'user' || o.e === 'trash') {
-      var key = o.e === 'user' ? 'users' : 'trash';
+    if (o.e === 'trash') {
+      var key = 'trash';
       doc[key] = Array.isArray(doc[key]) ? doc[key] : [];
       var at = -1;
       for (i = 0; i < doc[key].length; i++) {

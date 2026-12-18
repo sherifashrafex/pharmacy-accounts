@@ -754,8 +754,8 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
  <link rel="apple-touch-icon" href="apple-touch-icon.png">
- <meta name="version" content="5.0.0">
- <script>window.PHARMACY_BUILD_VERSION='5.0.0';</script>
+ <meta name="version" content="5.0.1">
+ <script>window.PHARMACY_BUILD_VERSION='5.0.1';</script>
 </head>
 <body class="locked">
 <div id="lock" style="display:none"></div>
@@ -2566,8 +2566,7 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
 });
 
 </script>
-<script>
-/* =====================================================================================
+<script>/* =====================================================================================
    حسابات الصيدلية — محرك المزامنة بالعمليات (المرحلة 1)
 
    الفكرة: مفيش جهازين بيكتبوا نفس الملف. كل جهاز عنده ملف سجل خاص بيه على Drive
@@ -2589,6 +2588,7 @@ window.PharmacyOps = (function () {
   function clone(o) { return o == null ? null : JSON.parse(JSON.stringify(o)); }
   function num(v) { return typeof v === 'number' && isFinite(v); }
   function round(v) { return Math.round(v * 100) / 100; }
+  function list(v) { return Array.isArray(v) ? v : []; }
   function same(a, b) { return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b); }
 
   /* الحقول الرقمية اللي بتتزامن كفرق. أي رقم تاني بيتزامن كقيمة. */
@@ -2631,19 +2631,19 @@ window.PharmacyOps = (function () {
     });
     Object.keys(pa).forEach(function (id) { if (!na[id]) ops.push({ op: 'del', e: 'acc', r: id }); });
 
-    [['users', 'user'], ['trash', 'trash']].forEach(function (pair) {
-      var coll = pair[0], kind = pair[1], p1 = {}, n1 = {};
-      (prev[coll] || []).forEach(function (x) { var k = x && (x.id || x.name); if (k) p1[k] = x; });
-      (next[coll] || []).forEach(function (x) { var k = x && (x.id || x.name); if (k) n1[k] = x; });
-      Object.keys(n1).forEach(function (k) { if (!p1[k]) ops.push({ op: 'add', e: kind, r: k, p: clone(n1[k]) }); });
-      Object.keys(p1).forEach(function (k) { if (!n1[k]) ops.push({ op: 'del', e: kind, r: k }); });
-    });
+    (function () {
+      var p1 = {}, n1 = {};
+      list(prev.trash).forEach(function (x) { var k = x && (x.id || x.ts); if (k != null) p1[k] = x; });
+      list(next.trash).forEach(function (x) { var k = x && (x.id || x.ts); if (k != null) n1[k] = x; });
+      Object.keys(n1).forEach(function (k) { if (!p1[k]) ops.push({ op: 'add', e: 'trash', r: k, p: clone(n1[k]) }); });
+      Object.keys(p1).forEach(function (k) { if (!n1[k]) ops.push({ op: 'del', e: 'trash', r: k }); });
+    })();
 
     var pd = {};
     (prev.del || []).forEach(function (x) { pd[x] = 1; });
     (next.del || []).forEach(function (x) { if (!pd[x]) ops.push({ op: 'delmark', r: x }); });
 
-    ['grace', 'pname', 'logo', 'snooze', 'archive'].forEach(function (f) {
+    ['grace', 'pname', 'logo', 'snooze', 'archive', 'users'].forEach(function (f) {
       if (same(prev[f], next[f])) return;
       if (DELTA.doc[f] && num(prev[f]) && num(next[f])) ops.push({ op: 'delta', e: 'doc', f: f, o: clone(prev[f]), x: round(next[f] - prev[f]) });
       else ops.push({ op: 'set', e: 'doc', f: f, o: clone(prev[f]), n: clone(next[f]) });
@@ -2695,8 +2695,8 @@ window.PharmacyOps = (function () {
       row[o.f] = o.n === undefined ? null : clone(o.n);
       return true;
     }
-    if (o.e === 'user' || o.e === 'trash') {
-      var key = o.e === 'user' ? 'users' : 'trash';
+    if (o.e === 'trash') {
+      var key = 'trash';
       doc[key] = Array.isArray(doc[key]) ? doc[key] : [];
       var at = -1;
       for (i = 0; i < doc[key].length; i++) {
@@ -4892,7 +4892,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='5.0.0',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='5.0.1',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -5000,6 +5000,8 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'5.0.1',items:[
+  'إصلاح: المزامنة كانت بتقف على الأجهزة اللي فيها بيانات قديمة (شكل «المستخدمين» في الملف)، وكانت بتقول «آخر محاولة فشلت». اتظبطت وبقت تقرأ الشكل القديم والجديد.']},
  {v:'5.0.0',items:[
   'المزامنة بقت بالعمليات: كل جهاز بيكتب سجله هو لوحده على Drive، فمفيش كتابة فوق بعض ولا نسخ مكررة، والتغيير بيظهر على الجهاز التاني في حدود ثانيتين.',
   'لو حصل تعارض (زيادة ونقصان على نفس المبلغ، أو قيمة مختلفة لنفس الحقل، أو حذف ضد تعديل) البرنامج مش بيختار من نفسه: بيسجّله «معلّق» وبيوريك شاشة «حل التعارض» فيها القيمة الأصلية وقيمة كل جهاز بوقتها، وتختار قيمة الجهاز ده أو التاني أو تكتب قيمة بنفسك، أو تدمج الحسابين لو اتعملوا بنفس الاسم. القرار بيوصل للجهازين فورًا وباقي البيانات بتفضل تتزامن.',
