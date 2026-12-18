@@ -1,0 +1,1 @@
+try{var _t=localStorage.getItem("pharmacy-theme");if(_t==="light"||_t==="dark")document.documentElement.setAttribute("data-theme",_t)}catch(e){}try{var _p=localStorage.getItem("pharmacy-pal-v1");if(_p&&_p!=="teal")document.documentElement.setAttribute("data-pal",_p)}catch(e){}

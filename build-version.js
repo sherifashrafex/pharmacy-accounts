@@ -1,0 +1,1 @@
+window.PHARMACY_BUILD_VERSION='5.0.0';

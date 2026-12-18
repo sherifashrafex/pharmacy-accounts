@@ -754,8 +754,8 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
  <link rel="apple-touch-icon" href="apple-touch-icon.png">
- <meta name="version" content="4.1.0">
- <script>window.PHARMACY_BUILD_VERSION='4.1.0';</script>
+ <meta name="version" content="5.0.0">
+ <script>window.PHARMACY_BUILD_VERSION='5.0.0';</script>
 </head>
 <body class="locked">
 <div id="lock" style="display:none"></div>
@@ -2612,7 +2612,7 @@ window.PharmacyOps = (function () {
         if (f === 'tx' || done[f]) return;
         done[f] = 1;
         if (same(p[f], n[f])) return;
-        if (DELTA.acc[f] && num(p[f]) && num(n[f])) ops.push({ op: 'delta', e: 'acc', r: id, f: f, x: round(n[f] - p[f]) });
+        if (DELTA.acc[f] && num(p[f]) && num(n[f])) ops.push({ op: 'delta', e: 'acc', r: id, f: f, o: clone(p[f]), x: round(n[f] - p[f]) });
         else ops.push({ op: 'set', e: 'acc', r: id, f: f, o: clone(p[f]), n: clone(n[f]) });
       });
       var pt = {}, nt = {};
@@ -2623,7 +2623,7 @@ window.PharmacyOps = (function () {
         if (!t1) { ops.push({ op: 'add', e: 'tx', a: id, r: tid, p: clone(t2) }); return; }
         Object.keys(t2).forEach(function (f) {
           if (same(t1[f], t2[f])) return;
-          if (DELTA.tx[f] && num(t1[f]) && num(t2[f])) ops.push({ op: 'delta', e: 'tx', a: id, r: tid, f: f, x: round(t2[f] - t1[f]) });
+          if (DELTA.tx[f] && num(t1[f]) && num(t2[f])) ops.push({ op: 'delta', e: 'tx', a: id, r: tid, f: f, o: clone(t1[f]), x: round(t2[f] - t1[f]) });
           else ops.push({ op: 'set', e: 'tx', a: id, r: tid, f: f, o: clone(t1[f]), n: clone(t2[f]) });
         });
       });
@@ -2645,7 +2645,7 @@ window.PharmacyOps = (function () {
 
     ['grace', 'pname', 'logo', 'snooze', 'archive'].forEach(function (f) {
       if (same(prev[f], next[f])) return;
-      if (DELTA.doc[f] && num(prev[f]) && num(next[f])) ops.push({ op: 'delta', e: 'doc', f: f, x: round(next[f] - prev[f]) });
+      if (DELTA.doc[f] && num(prev[f]) && num(next[f])) ops.push({ op: 'delta', e: 'doc', f: f, o: clone(prev[f]), x: round(next[f] - prev[f]) });
       else ops.push({ op: 'set', e: 'doc', f: f, o: clone(prev[f]), n: clone(next[f]) });
     });
 
@@ -2709,24 +2709,219 @@ window.PharmacyOps = (function () {
     return false;
   }
 
-  function applyOps(doc, ops, applied) {
+  /* ------------------------------------------------------------------ تطبيق العمليات + قواعد التضارب */
+
+  function keyOf(o) {
+    if (o.e === 'doc') return 'doc|' + o.f;
+    if (o.op === 'delmark') return 'delmark|' + o.r;
+    if (o.op === 'add' || o.op === 'del') return o.e + '|' + (o.a || '') + '|' + (o.r || '');
+    return o.e + '|' + (o.a || '') + '|' + (o.r || '') + '|' + (o.f || '');
+  }
+  function entKey(o) { return o.e + '|' + (o.a || '') + '|' + (o.r || ''); }
+  function sawOp(a, b) { return ((a.v || {})[b.d] || 0) >= b.s; }        // هل a شاف عملية b وقت ما عمل عمليته
+  function concurrent(a, b) { return a.d !== b.d && !sawOp(a, b) && !sawOp(b, a); }
+  function isNumOp(o) { return o.op === 'delta'; }
+
+  function entityLabel(doc, o) {
+    var acc = null, i;
+    for (i = 0; i < (doc.accounts || []).length; i++) if (doc.accounts[i].id === (o.e === 'acc' ? o.r : o.a)) { acc = doc.accounts[i]; break; }
+    var row = null;
+    if (acc && o.e === 'tx') for (i = 0; i < (acc.tx || []).length; i++) if (acc.tx[i].id === o.r) { row = acc.tx[i]; break; }
+    var out = { acc: acc ? acc.name : '', row: '' };
+    if (row) out.row = (row.type === 'pay' ? 'دفع' : row.type === 'ret' ? 'مرتجع' : 'فاتورة') + (row.no ? ' ' + row.no : '') + ' — ' + (row.date || '');
+    return out;
+  }
+
+  function currentValue(doc, o) {
+    var i, acc = null, row = null;
+    if (o.e === 'doc') return doc[o.f];
+    for (i = 0; i < (doc.accounts || []).length; i++) if (doc.accounts[i].id === (o.e === 'acc' ? o.r : o.a)) { acc = doc.accounts[i]; break; }
+    if (!acc) return undefined;
+    if (o.e === 'acc') return o.f ? acc[o.f] : acc;
+    for (i = 0; i < (acc.tx || []).length; i++) if (acc.tx[i].id === o.r) { row = acc.tx[i]; break; }
+    if (!row) return undefined;
+    return o.f ? row[o.f] : row;
+  }
+
+  function applyOps(doc, ops, applied, ctx) {
     var out = clone(doc) || { accounts: [] };
     applied = applied || {};
-    var changed = false, seen = {};
-    var list = (ops || []).slice().sort(function (a, b) {
-      return (a.s - b.s) || String(a.d).localeCompare(String(b.d));
-    });
+    ctx = ctx || {};
+    var conflicts = ctx.conflicts || [];
+    var resolutions = ctx.resolutions || [];
+    var changed = false, seen = {}, fresh = [];
+
+    var list = (ops || []).slice().sort(function (a, b) { return (a.s - b.s) || String(a.d).localeCompare(String(b.d)); });
     for (var i = 0; i < list.length; i++) {
       var o = list[i];
       if (!o || !o.d || !(o.s > 0)) continue;
-      var k = o.d + '|' + o.s;
-      if (seen[k]) continue;
+      var k0 = o.d + '|' + o.s;
+      if (seen[k0]) continue;
       if ((applied[o.d] || 0) >= o.s) continue;
-      seen[k] = 1;
-      if (applyOne(out, o)) changed = true;
-      applied[o.d] = o.s;
+      seen[k0] = 1;
+      fresh.push(o);
     }
-    return { doc: out, applied: applied, changed: changed };
+
+    /* قرارات الحل الأول: بتشيل التضارب وبتحدد القيمة */
+    fresh.filter(function (o) { return o.op === 'resolve'; }).forEach(function (o) {
+      var at = -1;
+      for (var j = 0; j < conflicts.length; j++) if (conflicts[j].id === o.cid) { at = j; break; }
+      if (at >= 0) {
+        var c = conflicts[at];
+        if (c.kind === 'dup-name') {
+          ensureAccount(out, c.pA); ensureAccount(out, c.pB);
+          if (o.choice === 'merge') mergeAccounts(out, c.idA, c.idB);
+        } else if (o.choice === 'a' || o.choice === 'b' || o.choice === 'custom') {
+          var chosen = o.value;
+          if (chosen === undefined || chosen === null) chosen = (o.choice === 'a' ? c.valA : c.valB);
+          setPath(out, c, chosen);
+        }
+        conflicts.splice(at, 1);
+        resolutions.push({ cid: o.cid, kind: c.kind, acc: c.accName, row: c.rowName, field: c.field, choice: o.choice, value: o.value !== undefined ? o.value : null, by: o.by || o.d, t: o.t || 0 });
+        changed = true;
+      }
+      applied[o.d] = o.s;
+    });
+
+    var dataOps = fresh.filter(function (o) { return o.op !== 'resolve' && o.op !== 'conflict'; });
+    var held = {};   // مفاتيح واقفة على تضارب في الدفعة دي
+
+    for (var n = 0; n < dataOps.length; n++) {
+      var op = dataOps[n];
+      var key = keyOf(op), ek = entKey(op);
+      if (held[key] || held[ek]) { applied[op.d] = op.s; continue; }
+
+      /* هل فيه عملية تانية من جهاز تاني على نفس الحقل/الكيان ومحدش شاف التاني؟ */
+      var pool = dataOps.slice(0, n).concat(ctx.localOps || []);
+      var rivals = pool.filter(function (p) {
+        if (p.d === op.d) return false;
+        if (keyOf(p) === key) return true;
+        var pEnt = (p.op === 'add' || p.op === 'del'), oEnt = (op.op === 'add' || op.op === 'del');
+        if (pEnt && oEnt && entKey(p) === ek) return true;
+        if (op.op === 'del' && keyOf(p).indexOf(ek + '|') === 0) return true;
+        if (p.op === 'del' && keyOf(op).indexOf(entKey(p) + '|') === 0) return true;
+        if (op.op === 'add' && p.op === 'add' && op.e === 'acc' && p.e === 'acc') {
+          var n1 = String(((op.p || {}).name) || '').trim(), n2 = String(((p.p || {}).name) || '').trim();
+          if (n1 && n1 === n2) return true;
+        }
+        return false;
+      }).filter(function (p) { return concurrent(p, op); });
+
+      if (rivals.length) {
+        var other = rivals[rivals.length - 1];
+        var verdict = decide(out, other, op);
+        if (verdict === 'conflict') {
+          var rec = makeConflict(out, other, op);
+          var known = false;
+          for (var q = 0; q < conflicts.length; q++) if (conflicts[q].id === rec.id) known = true;
+          if (!known) conflicts.push(rec);
+          held[key] = 1;
+          if (rec.kind === 'del-edit' || rec.kind === 'dup-name') held[ek] = 1;
+          applied[op.d] = op.s;
+          continue;
+        }
+        if (verdict === 'merged') {          // اتنين في نفس الاتجاه: بيتجمعوا
+          if (applyOne(out, op)) changed = true;
+          applied[op.d] = op.s;
+          continue;
+        }
+      }
+      if (applyOne(out, op)) changed = true;
+      applied[op.d] = op.s;
+    }
+
+    return { doc: out, applied: applied, changed: changed, conflicts: conflicts, resolutions: resolutions };
+  }
+
+  /* 'ok' = مفيش مشكلة، 'merged' = اتنين في نفس الاتجاه اتجمعوا، 'conflict' = محتاج قرار */
+  function decide(doc, a, b) {
+    if (a.op === 'del' || b.op === 'del') {
+      if (a.op === 'del' && b.op === 'del') return 'ok';
+      return 'conflict';                                   // حذف ضد تعديل
+    }
+    if (a.op === 'add' && b.op === 'add') {
+      var na = a.e === 'acc' ? (a.p || {}).name : null;
+      var nb = b.e === 'acc' ? (b.p || {}).name : null;
+      if (a.e === 'acc' && na && nb && String(na).trim() === String(nb).trim()) return 'conflict';   // نفس الاسم
+      return 'ok';
+    }
+    if (isNumOp(a) && isNumOp(b)) {
+      if ((a.x > 0 && b.x > 0) || (a.x < 0 && b.x < 0)) {
+        var cur = currentValue(doc, b);
+        var sum = (num(cur) ? cur : 0) + a.x + b.x;
+        if (sum < 0) return 'conflict';                    // الدمج هيخلي الرقم سالب
+        return 'merged';
+      }
+      return 'conflict';                                   // واحد زوّد والتاني نقّص
+    }
+    if (a.op === 'set' && b.op === 'set') {
+      if (same(a.n, b.n)) return 'ok';
+      return 'conflict';                                   // قيمتين مختلفتين
+    }
+    if (a.op === 'delmark' || b.op === 'delmark') return 'ok';
+    return 'ok';
+  }
+
+  function makeConflict(doc, a, b) {
+    if (String(a.d) > String(b.d)) { var sw = a; a = b; b = sw; }
+    var lab = entityLabel(doc, b);
+    var kind = 'text';
+    if (a.op === 'del' || b.op === 'del') kind = 'del-edit';
+    else if (a.op === 'add' && b.op === 'add') kind = 'dup-name';
+    else if (isNumOp(a) && isNumOp(b)) kind = 'num-opposite';
+    else if (a.op === 'set' && b.op === 'set' && (typeof a.n === 'number' || typeof b.n === 'number')) kind = 'num-opposite';
+    var val = function (o) {
+      if (isNumOp(o)) { var base = (o.o !== undefined && num(o.o)) ? o.o : (num(currentValue(doc, o)) ? currentValue(doc, o) : 0); return round(base + o.x); }
+      if (o.op === 'del') return null;
+      if (o.op === 'add') return (o.p || {});
+      return o.n;
+    };
+    return {
+      id: 'c:' + [a.d + '-' + a.s, b.d + '-' + b.s].sort().join(':'),
+      kind: kind, e: b.e, a: b.a || '', r: b.r || '', f: b.f || '',
+      accName: lab.acc, rowName: lab.row,
+      field: b.f || '',
+      original: (a.o !== undefined ? a.o : currentValue(doc, b)),
+      devA: a.d, valA: val(a), tsA: a.t || 0,
+      devB: b.d, valB: val(b), tsB: b.t || 0,
+      idA: a.op === 'add' ? a.r : '', idB: b.op === 'add' ? b.r : '',
+      pA: a.op === 'add' ? clone(a.p) : null, pB: b.op === 'add' ? clone(b.p) : null,
+      nameA: a.op === 'add' ? (a.p || {}).name : '', nameB: b.op === 'add' ? (b.p || {}).name : '',
+      at: Date.now()
+    };
+  }
+
+  function setPath(doc, c, value) {
+    var i, acc = null, row = null;
+    if (c.e === 'doc') { doc[c.f] = value; return true; }
+    for (i = 0; i < (doc.accounts || []).length; i++) if (doc.accounts[i].id === (c.e === 'acc' ? c.r : c.a)) { acc = doc.accounts[i]; break; }
+    if (!acc) return false;
+    if (c.e === 'acc') { acc[c.f] = value; return true; }
+    for (i = 0; i < (acc.tx || []).length; i++) if (acc.tx[i].id === c.r) { row = acc.tx[i]; break; }
+    if (!row) return false;
+    row[c.f] = value; return true;
+  }
+
+  function ensureAccount(doc, p) {
+    if (!p || !p.id) return;
+    doc.accounts = Array.isArray(doc.accounts) ? doc.accounts : [];
+    for (var i = 0; i < doc.accounts.length; i++) if (doc.accounts[i].id === p.id) return;
+    doc.accounts.push(clone(p));
+  }
+
+  function mergeAccounts(doc, idA, idB) {
+    var a = null, b = null, i;
+    for (i = 0; i < (doc.accounts || []).length; i++) {
+      if (doc.accounts[i].id === idA) a = doc.accounts[i];
+      if (doc.accounts[i].id === idB) b = doc.accounts[i];
+    }
+    if (!a || !b || a === b) return false;
+    a.tx = Array.isArray(a.tx) ? a.tx : [];
+    var have = {};
+    a.tx.forEach(function (t) { have[t.id] = 1; });
+    (b.tx || []).forEach(function (t) { if (!have[t.id]) a.tx.push(t); });
+    doc.accounts.splice(doc.accounts.indexOf(b), 1);
+    return true;
   }
 
   /* ------------------------------------------------------------------ المحرك */
@@ -2758,6 +2953,8 @@ window.PharmacyOps = (function () {
       if (!m || typeof m !== 'object') m = {};
       if (m.device !== device) { m = { device: device, seq: 0, uploaded: 0, applied: {} }; }
       m.applied = m.applied || {};
+      m.conflicts = Array.isArray(m.conflicts) ? m.conflicts : [];
+      m.resolutions = Array.isArray(m.resolutions) ? m.resolutions : [];
       if (typeof m.seq !== 'number') m.seq = 0;
       if (typeof m.uploaded !== 'number') m.uploaded = 0;
       return m;
@@ -2840,6 +3037,7 @@ window.PharmacyOps = (function () {
         outbox.push(o);
       });
       base = clone(doc);
+      meta.recent = (meta.recent || []).concat(raw).slice(-60);
       saveMeta(); saveOutbox();
       note('اتسجل ' + raw.length + ' عملية محلية (لسه ' + outbox.length + ' في الطابور)');
       return raw.length;
@@ -2883,12 +3081,14 @@ window.PharmacyOps = (function () {
         var c = await load(files.snaps[i]);
         var s = c && c.parsed;
         if (!s || !isPlain(s.state) || !isPlain(s.covered)) continue;
-        if (!best || dominates(s.covered, best.covered)) best = { covered: s.covered, state: s.state, name: files.snaps[i].name };
+        if (!best || dominates(s.covered, best.covered)) best = { covered: s.covered, state: s.state, name: files.snaps[i].name, conflicts: s.conflicts, resolutions: s.resolutions };
       }
       var startDoc, covered;
       var canAdopt = best && dominates(best.covered, meta.applied || {}) && (best.covered[device] || 0) <= meta.uploaded;
       if (canAdopt) {
         startDoc = best.state; covered = clone(best.covered);
+        if (Array.isArray(best.conflicts)) meta.conflicts = clone(best.conflicts);
+        if (Array.isArray(best.resolutions)) meta.resolutions = clone(best.resolutions);
       } else {
         startDoc = cfg.getDoc(); covered = {};
       }
@@ -2924,11 +3124,14 @@ window.PharmacyOps = (function () {
         meta.applied = applied; saveMeta();
         return false;
       }
-      var res = applyOps(startDoc, ops, applied);
+      var res = applyOps(startDoc, ops, applied, { conflicts: clone(meta.conflicts || []), resolutions: clone(meta.resolutions || []), localOps: meta.recent || [] });
+      meta.conflicts = res.conflicts; meta.resolutions = res.resolutions;
       if (!res.changed) { meta.applied = res.applied; saveMeta(); return false; }
       if (!cfg.canApply()) { note('وصلت عمليات وهنطبقها أول ما الإدخال يخلص'); return 'wait'; }
       if (!cfg.applyDoc(res.doc)) return 'wait';
       meta.applied = res.applied;
+      meta.conflicts = res.conflicts;
+      meta.resolutions = res.resolutions;
       base = clone(res.doc);
       saveMeta();
       note('اتطبقت ' + ops.length + ' عملية من الأجهزة التانية');
@@ -2953,7 +3156,7 @@ window.PharmacyOps = (function () {
       }
       var snapName = 'snap-' + device + '.json';
       var srow = files.snaps.filter(function (f) { return f.name === snapName; })[0];
-      var snap = { v: VER, d: device, covered: mine, state: clone(cfg.getDoc()), at: now() };
+      var snap = { v: VER, d: device, covered: mine, state: clone(cfg.getDoc()), conflicts: clone(meta.conflicts || []), resolutions: clone(meta.resolutions || []), at: now() };
       var r1 = await put(snapName, JSON.stringify(snap), srow);
       if (!r1.item) return;
       var empty = { v: VER, d: device, seq: meta.seq, ops: [] };
@@ -3077,6 +3280,27 @@ window.PharmacyOps = (function () {
       resume: function () { paused = false; if (enabled) run(); },
       flushNow: function () { return flush({ ops: [] }); },
       busy: function () { return busy; },
+      conflicts: function () { return clone(meta.conflicts || []); },
+      resolutions: function () { return clone(meta.resolutions || []); },
+      resolve: function (cid, choice, value) {
+        var c = (meta.conflicts || []).filter(function (x) { return x.id === cid; })[0];
+        if (!c) return false;
+        meta.seq += 1;
+        var chosen = value;
+        if (chosen === undefined || chosen === null) {
+          if (choice === 'a') chosen = c.valA;
+          else if (choice === 'b') chosen = c.valB;
+        }
+        var o = { id: device + '-' + meta.seq, d: device, s: meta.seq, t: now(), v: clone(meta.applied || {}), op: 'resolve', cid: cid, choice: choice, value: chosen === undefined ? null : chosen, by: device };
+        var res = applyOps(cfg.getDoc(), [o], {}, { conflicts: clone(meta.conflicts || []), resolutions: clone(meta.resolutions || []) });
+        meta.conflicts = res.conflicts; meta.resolutions = res.resolutions;
+        if (res.changed) { if (!cfg.applyDoc(res.doc)) return false; base = clone(res.doc); }
+        outbox.push(o); saveMeta(); saveOutbox();
+        note('قرار في تعارض: ' + (choice === 'a' ? 'قيمة ' + c.devA : choice === 'b' ? 'قيمة ' + c.devB : choice === 'custom' ? 'قيمة يدوية' : choice === 'merge' ? 'دمج الحسابين' : 'إبقاء الاتنين'));
+        if (pushTimer) clearTimeout(pushTimer);
+        pushTimer = setTimeout(function () { pushTimer = null; run(); }, 50);
+        return true;
+      },
       _diff: diff,
       _apply: applyOps
     };
@@ -3184,7 +3408,7 @@ function flushSave(){
  }
  if(ok)schedBackup();return ok;
 }
-if(window.__PHARMACY_TEST__)window.__pharmTest={save:save,flush:flushSave,dirty:function(){return _dirty},tries:function(){return _svTry},src:function(){return _src},corrupt:function(){return _corrupt},mirror:function(){return _mirror},data:function(){return db},setData:function(d){db=cleanDb(d);render();save()},elev:function(){return ELEV},elevLeft:function(){return ELEV_UNTIL-Date.now()},elevTo:function(ms){ELEV_UNTIL=Date.now()+ms},restore:function(txt){restoreTxt(txt)},bkSaveNow:function(j,k){return bkSaveNow(j,k)},syncConnected:function(){syncAccount={email:'t@example.com',name:'t'};syRender()},syncConflict:function(name,unique,missing){syncStatus={phase:name?'conflict':'ok',lastResult:name?'conflict':'none',conflict:name?{name:String(name),unique:unique!==false,missing:missing||[]}:null};syRender()},conflictShown:function(){return syncConflictShown()},conflictHidden:function(){return syncHiddenConflict()},conflictFields:function(name,fields){syncStatus={phase:'conflict',lastResult:'conflict',conflict:{name:String(name),unique:true,missing:[],clash:{years:[],rows:[],fields:fields||[]}}};syRender()}};
+if(window.__PHARMACY_TEST__)window.__pharmTest={setEngine:function(e){syncEngine=e},opsUI:function(){return {conflict:opsConflictDialog,log:opsLogDialog}},save:save,flush:flushSave,dirty:function(){return _dirty},tries:function(){return _svTry},src:function(){return _src},corrupt:function(){return _corrupt},mirror:function(){return _mirror},data:function(){return db},setData:function(d){db=cleanDb(d);render();save()},elev:function(){return ELEV},elevLeft:function(){return ELEV_UNTIL-Date.now()},elevTo:function(ms){ELEV_UNTIL=Date.now()+ms},restore:function(txt){restoreTxt(txt)},bkSaveNow:function(j,k){return bkSaveNow(j,k)},syncConnected:function(){syncAccount={email:'t@example.com',name:'t'};syRender()},syncConflict:function(name,unique,missing){syncStatus={phase:name?'conflict':'ok',lastResult:name?'conflict':'none',conflict:name?{name:String(name),unique:unique!==false,missing:missing||[]}:null};syRender()},conflictShown:function(){return syncConflictShown()},conflictHidden:function(){return syncHiddenConflict()},conflictFields:function(name,fields){syncStatus={phase:'conflict',lastResult:'conflict',conflict:{name:String(name),unique:true,missing:[],clash:{years:[],rows:[],fields:fields||[]}}};syRender()}};
 function calcVal(v){
  var s=String(v==null?'':v).trim().replace(/[٠-٩۰-۹]/g,function(c){var n=c.charCodeAt(0);return n-(n<1776?1632:1776)}).replace(/[×xX]/g,'*').replace(/÷/g,'/');
  if(!s||s.length>160||/\d\s+\d/.test(s))return NaN;
@@ -4668,7 +4892,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='4.1.0',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='5.0.0',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -4776,6 +5000,13 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'5.0.0',items:[
+  'المزامنة بقت بالعمليات: كل جهاز بيكتب سجله هو لوحده على Drive، فمفيش كتابة فوق بعض ولا نسخ مكررة، والتغيير بيظهر على الجهاز التاني في حدود ثانيتين.',
+  'لو حصل تعارض (زيادة ونقصان على نفس المبلغ، أو قيمة مختلفة لنفس الحقل، أو حذف ضد تعديل) البرنامج مش بيختار من نفسه: بيسجّله «معلّق» وبيوريك شاشة «حل التعارض» فيها القيمة الأصلية وقيمة كل جهاز بوقتها، وتختار قيمة الجهاز ده أو التاني أو تكتب قيمة بنفسك، أو تدمج الحسابين لو اتعملوا بنفس الاسم. القرار بيوصل للجهازين فورًا وباقي البيانات بتفضل تتزامن.',
+  'الزيادتين في نفس الاتجاه بيتجمعوا لوحدهم، والحذف بيتسجل كعملية حذف، والأرقام بتتزامن كفرق.',
+  'سجل المزامنة: من الإعدادات تشوف آخر العمليات وقرارات التعارض (اختار إيه وإمتى).',
+  'قبل أول تشغيل للنظام الجديد البرنامج بيحفظ نسخة احتياطية من ملف بياناتك على Drive، وملف البيانات القديم بيفضل موجود زي ما هو.',
+  'كود البرنامج نفسه اتقسم لملفات (التنسيقات، محرك المزامنة، محرك العمليات، قلب البرنامج) وملف بناء بيرجعهم ملف واحد قبل النشر — نفس الملف بالحرف، فمفيش أي تغيير في الشكل ولا في الحسابات، بس التعديل بقى على جزء صغير بدل الملف الكبير كله.']},
  {v:'4.1.0',items:[
   'المزامنة بقت بالعمليات: كل جهاز بيكتب سجله هو لوحده على Drive، ومحدش بيكتب فوق ملف التاني — فمفيش تعارض كتابة ولا نسخ مكررة.',
   'التغيير بيظهر على الجهاز التاني في ثانيتين تقريبًا، ولو النت قطع التغييرات بتستنى في طابور وتطلع أول ما يرجع، من غير ما تتكرر.',
@@ -5399,6 +5630,13 @@ function syRender(){
    else h+='<div style="margin-top:6px;font-size:11.5px;line-height:1.6;direction:ltr;text-align:left;color:var(--mute);word-break:break-word">'+esc(String(syncStatus.error).slice(0,180))+'</div>';
   }
   h+='</div>';
+  /* المرحلة 2: تعارضات العمليات — بتتزامن للجهازين وباقي البيانات بتكمل عادي */
+  var oc=(syncEngine&&syncEngine.conflicts)?syncEngine.conflicts():[];
+  if(oc.length){
+   h+='<div style="margin-top:8px;line-height:1.9;font-size:12.5px;border-top:1px solid var(--line);padding-top:8px"><b>فيه '+oc.length+' تعارض مستني قرارك.</b> باقي البيانات بتتزامن عادي.'
+    +'<div style="margin-top:7px"><button class="sec" id="opsResolve" style="width:auto;display:inline-block;padding:4px 12px;font-size:12px">حل التعارض</button></div></div>';
+  }
+  h+='<div style="margin-top:8px"><button class="sec" id="opsLogBtn" style="width:auto;display:inline-block;padding:4px 12px;font-size:12px">سجل المزامنة</button></div>';
   if(syncConflictShown()){
    var cf=syncStatus.conflict,m=(cf.missing&&cf.missing.length)?cf.missing[0]:null,cl=cf.clash;
    if(cl&&((cl.years&&cl.years.length)||(cl.rows&&cl.rows.length))){
@@ -5455,6 +5693,77 @@ function syRender(){
  var n=document.getElementById('syNow');if(n)n.style.display=conn?'':'none';
  var o=document.getElementById('syOff');if(o)o.style.display=conn?'':'none';
 }
+
+/* ===== شاشة حل التعارض وسجل المزامنة (المرحلتين 2 و3) ===== */
+function opsFieldName(c){
+ if(c.kind==='dup-name')return 'حسابين جداد بنفس الاسم';
+ var M={amount:'المبلغ',term:'مدة السداد',name:'الاسم',phone:'التليفون',rep:'المندوب',memo:'الملاحظة',date:'التاريخ',no:'الرقم',note:'ملاحظة الحركة',grace:'مدة السماح',pm:'طريقة الدفع',tu:'وحدة المدة'};
+ return (M[c.field]||c.field||'الحقل')+(c.kind==='del-edit'?' — حذف ضد تعديل':'');
+}
+function opsValText(v){
+ if(v===null||v===undefined)return 'محذوف';
+ if(typeof v==='object')return 'سجل كامل';
+ return String(v);
+}
+function opsNumericField(f){return f==='amount'||f==='term'||f==='grace'}
+function opsConflictDialog(){
+ var list=(syncEngine&&syncEngine.conflicts)?syncEngine.conflicts():[];
+ if(!list.length){notify('مفيش تعارض مستني قرار');return}
+ var h='<div style="color:var(--mute);font-size:12.5px;line-height:1.8;margin-bottom:8px">التعارضات دي حصلت لأن الجهازين عدّلوا نفس الحاجة قبل ما يشوفوا بعض. مفيش حاجة اتغيرت من نفسها — اختار القيمة الصح، والقرار هيوصل للجهاز التاني فورًا.</div>';
+ list.forEach(function(c,i){
+  h+='<div class="card np" style="margin-bottom:10px;padding:10px">'
+   +'<div style="font-weight:600">'+esc(c.accName||'—')+(c.rowName?' — '+esc(c.rowName):'')+'</div>'
+   +'<div style="font-size:12.5px;color:var(--mute)">'+esc(opsFieldName(c))+'</div>'
+   +'<div style="font-size:12.5px;margin-top:6px">الأصلي: <b class="num">'+esc(opsValText(c.original))+'</b></div>'
+   +'<div style="font-size:12.5px">'+esc(c.devA)+': <b class="num">'+esc(opsValText(c.valA))+'</b> <small style="color:var(--mute)">'+esc(syTime(c.tsA))+'</small></div>'
+   +'<div style="font-size:12.5px">'+esc(c.devB)+': <b class="num">'+esc(opsValText(c.valB))+'</b> <small style="color:var(--mute)">'+esc(syTime(c.tsB))+'</small></div>'
+   +'<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">'
+   +'<button class="sec" data-oa="'+i+'" style="width:auto;padding:4px 10px;font-size:12px">قيمة '+esc(c.devA)+'</button>'
+   +'<button class="sec" data-ob="'+i+'" style="width:auto;padding:4px 10px;font-size:12px">قيمة '+esc(c.devB)+'</button>';
+  if(c.kind==='dup-name')h+='<button class="sec" data-om="'+i+'" style="width:auto;padding:4px 10px;font-size:12px">ادمج الحسابين</button><button class="sec" data-ok="'+i+'" style="width:auto;padding:4px 10px;font-size:12px">سيبهم الاتنين</button>';
+  else h+='<input id="opsc'+i+'" placeholder="أو اكتب القيمة" style="width:120px;display:inline-block"><button class="sec" data-oc="'+i+'" style="width:auto;padding:4px 10px;font-size:12px">استخدمها</button>';
+  h+='</div></div>';
+ });
+ dlg('حل التعارض',h,[['تمام','']],true);
+}
+function opsLogDialog(){
+ var lines=(syncEngine&&syncEngine.log)?syncEngine.log():[];
+ var res=(syncEngine&&syncEngine.resolutions)?syncEngine.resolutions():[];
+ var h='<div style="font-size:12.5px;line-height:1.9"><b>آخر عمليات المزامنة</b><div style="max-height:34vh;overflow:auto">'
+  +(lines.length?lines.slice(-60).reverse().map(function(x){return '<div>'+esc(syTime(x.ts))+' — '+esc(x.text)+'</div>'}).join(''):'<div style="color:var(--mute)">لسه مفيش عمليات</div>')
+  +'</div>';
+ h+='<div style="margin-top:10px"><b>قرارات التعارض</b><div style="max-height:26vh;overflow:auto">'
+  +(res.length?res.slice(-30).reverse().map(function(r){
+     var ch=r.choice==='merge'?'دمج الحسابين':r.choice==='keep'?'إبقاء الاتنين':r.choice==='a'?'قيمة '+esc(r.by||''):r.choice==='b'?'قيمة الجهاز التاني':(r.value!=null?'قيمة يدوية: '+esc(String(r.value)):'قرار');
+     return '<div>'+esc(syTime(r.t))+' — '+esc(r.acc||'')+(r.row?' / '+esc(r.row):'')+' — '+esc(opsFieldName(r))+' — '+ch+'</div>';
+    }).join(''):'<div style="color:var(--mute)">مفيش قرارات لسه</div>')
+  +'</div></div>';
+ dlg('سجل المزامنة',h,[['تمام','']],true);
+}
+document.addEventListener('click',function(e){
+ var t=e.target;
+ if(!t)return;
+ if(t.id==='opsResolve'){e.preventDefault();opsConflictDialog();return}
+ if(t.id==='opsLogBtn'){e.preventDefault();opsLogDialog();return}
+ var k=t.closest&&t.closest('[data-oa],[data-ob],[data-oc],[data-om],[data-ok]');
+ if(!k)return;
+ var list=(syncEngine&&syncEngine.conflicts)?syncEngine.conflicts():[];
+ var idx=k.hasAttribute('data-oa')?+k.getAttribute('data-oa'):k.hasAttribute('data-ob')?+k.getAttribute('data-ob'):k.hasAttribute('data-oc')?+k.getAttribute('data-oc'):k.hasAttribute('data-om')?+k.getAttribute('data-om'):+k.getAttribute('data-ok');
+ var c=list[idx];if(!c||!syncEngine||!syncEngine.resolve)return;
+ e.preventDefault();
+ if(k.hasAttribute('data-oa')){syncEngine.resolve(c.id,'a');toast('اتحل التعارض')}
+ else if(k.hasAttribute('data-ob')){syncEngine.resolve(c.id,'b');toast('اتحل التعارض')}
+ else if(k.hasAttribute('data-oc')){
+  var el=document.getElementById('opsc'+idx),v=el?String(el.value).trim():'';
+  if(v===''){notify('اكتب القيمة الأول');return}
+  syncEngine.resolve(c.id,'custom',opsNumericField(c.field)?Number(v):v);toast('اتحل التعارض');
+ }
+ else if(k.hasAttribute('data-om')){syncEngine.resolve(c.id,'merge');toast('اتدمج الحسابين')}
+ else {syncEngine.resolve(c.id,'keep');toast('سابتهم الاتنين')}
+ dclose();syRender();
+ setTimeout(function(){var l=(syncEngine&&syncEngine.conflicts)?syncEngine.conflicts():[];if(l.length)opsConflictDialog()},300);
+});
+
 function syncBoot(){
  var ttl=document.getElementById('syTitle'),c=document.getElementById('syConnect'),nt=document.getElementById('syNote');
  if(ttl)ttl.textContent='مزامنة Google Drive';
