@@ -744,6 +744,149 @@ body.has-banner .topbar{top:var(--bkH,52px)}
   [data-last] *,[data-last]{border-bottom:0!important;text-decoration:none!important}
   .guide section{break-inside:avoid}
 }
+
+/* ============================================================================
+   5.1.0 — شكل البرنامج الجديد (معاينتا الموبايل والكمبيوتر المعتمدتان)
+   طبقة شكل فقط فوق نفس الشاشات: هوية خضراء، بطاقات مدوّرة، قائمة جانبية
+   للكمبيوتر وشريط سفلي + زر إضافة عائم للموبايل. لا تغيير في السلوك.
+   ========================================================================== */
+:root{
+  --bg:#e9f2ef; --bg2:#dcebe5; --card:#ffffff; --ink:#122b26; --mute:#5f7a72;
+  --line:#dde9e4; --line2:#e8f1ed; --hov:#eef6f2;
+  --g:#0b7a63; --g2:#0e9377; --gl:#d9f0e7; --onG:#fff;
+  --sh:0 10px 28px rgba(4,63,51,.10); --sh2:0 18px 44px rgba(4,63,51,.20);
+  --r:20px; --rs:12px; --rl2:24px; --pill:#fff;
+  --rail1:#0a5c4a; --rail2:#06382c; --amber:#f59e0b;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme=light]){
+    --bg:#04120e; --bg2:#0a1f19; --card:#122620; --ink:#e8f4ef; --mute:#9dbcb2;
+    --line:#1f3a32; --line2:#183029; --hov:#173129;
+    --g:#2bb894; --g2:#35c9a4; --gl:#173d33; --onG:#04231b;
+    --sh:0 10px 28px rgba(0,0,0,.4); --sh2:0 18px 44px rgba(0,0,0,.55); --pill:#1b3830;
+    --rail1:#0a3d30; --rail2:#05231b;
+  }
+}
+:root[data-theme=dark]{
+  --bg:#04120e; --bg2:#0a1f19; --card:#122620; --ink:#e8f4ef; --mute:#9dbcb2;
+  --line:#1f3a32; --line2:#183029; --hov:#173129;
+  --g:#2bb894; --g2:#35c9a4; --gl:#173d33; --onG:#04231b;
+  --sh:0 10px 28px rgba(0,0,0,.4); --sh2:0 18px 44px rgba(0,0,0,.55); --pill:#1b3830;
+  --rail1:#0a3d30; --rail2:#05231b;
+}
+body{background:linear-gradient(180deg,color-mix(in srgb,var(--bg) 88%,#fff),var(--bg) 340px)}
+.card{border-color:transparent;border-radius:var(--r);box-shadow:var(--sh)}
+button{border-radius:var(--rs)}
+input,select,textarea{border-radius:var(--rs)!important}
+.tabs{border-radius:14px;border-color:transparent}
+.tabs button{border-radius:10px}
+.tw{border-color:transparent;border-radius:16px;box-shadow:inset 0 0 0 1px var(--line2)}
+th{background:var(--gl);color:var(--ink)}
+.stat{border-color:transparent;border-radius:18px;box-shadow:var(--sh)}
+.stat.main{
+  background:
+    radial-gradient(420px 220px at 12% -30%,rgba(255,255,255,.20),transparent 60%),
+    radial-gradient(360px 200px at 95% 130%,rgba(255,255,255,.13),transparent 60%),
+    linear-gradient(150deg,var(--g2),var(--rail1) 70%,var(--rail2));
+  border-radius:22px;box-shadow:0 16px 34px rgba(4,63,51,.28);
+}
+.stat.main b{font-size:40px}
+.acc{border-radius:14px}
+.acc.on{background:var(--gl)}
+.blogo{
+  display:inline-flex;align-items:center;justify-content:center;flex:none;
+  width:42px;height:42px;border-radius:13px;color:#fff;
+  background:linear-gradient(150deg,var(--g2),var(--rail1));
+  box-shadow:0 8px 18px rgba(4,63,51,.30);
+}
+.blogo svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.topbar .brand{display:inline-flex;align-items:center;gap:10px;font-size:17px;font-weight:800;color:var(--ink)}
+.topbar{
+  background:color-mix(in srgb,var(--card) 82%,transparent);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line2);min-height:64px;
+}
+.syncchip{background:var(--gl);color:var(--g)!important;border-radius:999px;padding:3px 12px;font-weight:700}
+
+/* ---------- desktop rail ---------- */
+.rail{display:none}
+@media (min-width:1101px){
+  .rail{
+    display:flex;flex-direction:column;gap:6px;
+    position:fixed;inset-inline-start:0;top:0;bottom:0;width:248px;z-index:60;
+    padding:22px 16px calc(18px + env(safe-area-inset-bottom,0px));
+    color:#eafff6;background:linear-gradient(180deg,var(--rail1),var(--rail2));
+    box-shadow:-12px 0 34px rgba(4,63,51,.22);overflow:auto;
+  }
+  body{padding-inline-start:248px}
+  .topbar{padding-inline:24px}
+  .topbar .brand,.topbar .nav{display:none}
+  .app{padding:22px;gap:20px}
+  aside.card{top:86px;border-radius:var(--r)}
+  .railbrand{display:flex;align-items:center;gap:12px;padding:2px 6px 16px;border-bottom:1px solid rgba(255,255,255,.14)}
+  .railbrand .blogo{background:rgba(255,255,255,.14);box-shadow:none;width:48px;height:48px;border-radius:15px}
+  .railbrand b{display:block;font-size:18px;line-height:1.35}
+  .railbrand small{display:block;font-size:12px;color:rgba(234,255,246,.72)}
+  .railcap{font-size:12px;font-weight:700;color:rgba(234,255,246,.6);margin:16px 8px 6px}
+  .railbtn{
+    display:flex;align-items:center;gap:12px;width:100%;text-align:start;
+    background:transparent;color:#eafff6;box-shadow:none;
+    padding:12px 14px;border-radius:14px;font-size:15px;font-weight:700;
+  }
+  .railbtn svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .railbtn:hover{background:rgba(255,255,255,.10);filter:none}
+  .railbtn.on{background:#fff;color:var(--rail1);box-shadow:0 10px 22px rgba(0,0,0,.18)}
+  .railfoot{
+    margin-top:auto;display:flex;align-items:center;gap:10px;
+    background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.14);
+    border-radius:16px;padding:12px 14px;font-size:13px;
+  }
+  .railfoot b{display:block;line-height:1.4}
+  .railfoot small{color:rgba(234,255,246,.72)}
+  .rdot{width:10px;height:10px;border-radius:50%;background:#34d399;flex:none;box-shadow:0 0 0 4px rgba(52,211,153,.22)}
+}
+body.locked .rail,body.locked .bottomnav{display:none!important}
+
+/* ---------- mobile bottom nav + FAB ---------- */
+.bottomnav{display:none}
+@media (max-width:1100px){
+  .topbar .nav{display:none}
+  .app{padding-bottom:104px}
+  .bottomnav{
+    display:flex;align-items:flex-end;justify-content:space-around;gap:2px;
+    position:fixed;inset-inline:0;bottom:0;z-index:60;
+    padding:8px 10px calc(10px + env(safe-area-inset-bottom,0px));
+    background:color-mix(in srgb,var(--card) 90%,transparent);
+    backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    border-top:1px solid var(--line2);box-shadow:0 -12px 30px rgba(4,63,51,.12);
+  }
+  .bbtn{
+    display:flex;flex-direction:column;align-items:center;gap:3px;flex:1;
+    background:transparent;color:var(--mute);box-shadow:none;
+    padding:6px 2px;border-radius:14px;font-size:12px;font-weight:700;
+  }
+  .bbtn svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .bbtn:hover{filter:none;background:var(--hov)}
+  .bbtn.on{color:var(--g)}
+  .bbtn.on svg{background:var(--gl);border-radius:999px;padding:3px 14px;width:52px;height:29px}
+  .fab{
+    flex:none;width:58px;height:58px;border-radius:19px;margin:0 6px 14px;
+    display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(150deg,var(--g2),var(--rail1));color:#fff;
+    box-shadow:0 16px 30px rgba(4,63,51,.38);
+  }
+  .fab svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+  .stat.main b{font-size:34px}
+  .card{padding:16px}
+}
+@media (max-width:900px){
+  .topbar .brand{display:inline-flex}
+  .topbar .bname{font-size:16px}
+}
+@media print{
+  .rail,.bottomnav{display:none!important}
+  body{padding-inline-start:0!important;background:#fff!important}
+}
 </style>
  <meta name="theme-color" content="#0b7a6c" media="(prefers-color-scheme: light)">
  <meta name="theme-color" content="#0c1416" media="(prefers-color-scheme: dark)">
@@ -754,14 +897,14 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
  <link rel="apple-touch-icon" href="apple-touch-icon.png">
- <meta name="version" content="5.0.1">
- <script>window.PHARMACY_BUILD_VERSION='5.0.1';</script>
+ <meta name="version" content="5.1.0">
+ <script>window.PHARMACY_BUILD_VERSION='5.1.0';</script>
 </head>
 <body class="locked">
 <div id="lock" style="display:none"></div>
 <div class="topbar np" id="topbar">
  <button id="sideBtn" title="إظهار / إخفاء قائمة الحسابات الجانبية"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span class="lb">الحسابات</span></button>
- <span class="brand"><i>+</i>حسابات الصيدلية</span><span id="syncChip" class="syncchip" style="display:none"></span><button id="syncRefresh" class="syncrefresh" style="display:none" title="تحديث المزامنة الآن" aria-label="تحديث المزامنة الآن">⟳</button>
+ <span class="brand"><span class="blogo"><svg viewBox="0 0 24 24"><path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M12 19v2M8 21h8"/><path d="M15.5 3.5l-4.6 5.2a1.8 1.8 0 0 0 2.5 2.5l4.6-5.2a1.8 1.8 0 0 0-2.5-2.5z"/></svg></span><span class="bname">حسابات الصيدلية</span></span><span id="syncChip" class="syncchip" style="display:none"></span><button id="syncRefresh" class="syncrefresh" style="display:none" title="تحديث المزامنة الآن" aria-label="تحديث المزامنة الآن">⟳</button>
  <div class="nav"><button id="nbHome" data-nav="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span class="lb">القائمة الرئيسية</span></button><button id="nbDay" data-nav="day"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg><span class="lb">حركة يوم</span></button><button id="nbSum" data-nav="sum" style="display:none"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span class="lb">إجمالي المديونية</span></button></div>
  <span class="sp"></span>
  <div class="tools">
@@ -833,6 +976,8 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <div class="pr" id="prHead" style="text-align:center;font-weight:800;font-size:20px;margin-bottom:6px"></div>
  <main id="main"></main>
 </div>
+<nav class="rail np" id="rail" aria-label="التنقل الرئيسي"><div class="railbrand"><span class="blogo"><svg viewBox="0 0 24 24"><path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M12 19v2M8 21h8"/><path d="M15.5 3.5l-4.6 5.2a1.8 1.8 0 0 0 2.5 2.5l4.6-5.2a1.8 1.8 0 0 0-2.5-2.5z"/></svg></span><div><b>حسابات الصيدلية</b><small>الموردون والفواتير والدفعات</small></div></div><div class="railcap">القائمة الرئيسية</div><button class="railbtn" data-appnav="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></button><button class="railbtn" data-appnav="sup"><svg viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M2 21h20M9 7h2m-2 4h2m-2 4h2m4-8h2v14"/></svg><span>الموردون</span></button><button class="railbtn" data-appnav="day"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg><span>حركة يوم</span></button><button class="railbtn" data-appnav="sum"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span>التقارير</span></button><button class="railbtn" data-appnav="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>الإعدادات</span></button><div class="railfoot"><span class="rdot"></span><div><b>حسابات الصيدلية</b><small>الإصدار <span class="num">5.1.0</span></small></div></div></nav>
+<nav class="bottomnav np" id="bottomNav" aria-label="التنقل الرئيسي"><button class="bbtn" data-appnav="home"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></button><button class="bbtn" data-appnav="sup"><svg viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M2 21h20M9 7h2m-2 4h2m-2 4h2m4-8h2v14"/></svg><span>الموردون</span></button><button class="fab" id="fabAdd" aria-label="إضافة حركة"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="bbtn" data-appnav="sum"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg><span>التقارير</span></button><button class="bbtn" data-appnav="set"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>الإعدادات</span></button></nav>
 <script>
 /* إعدادات مزامنة Google Drive — ملف واحد بيقراه البرنامج على الكمبيوتر (main.js) وعلى الموبايل (index.html).
    عشان معرّف التطبيق وعناوين الرجوع ما يختلفوش بين النسختين.
@@ -3780,7 +3925,7 @@ function renderHome(m){
 
 function renderBar(){
  var sm=!db.sel&&htab==='sum',dy=!db.sel&&htab==='day',a=document.getElementById('nbHome'),b=document.getElementById('nbSum'),c=document.getElementById('nbDay');
- if(a)a.classList.toggle('on',!sm&&!dy&&(db.sel||htab==='co'||htab==='ot'));if(b)b.classList.toggle('on',sm||(!db.sel&&htab==='pr'));if(c)c.classList.toggle('on',dy)}
+ if(a)a.classList.toggle('on',!sm&&!dy&&(db.sel||htab==='co'||htab==='ot'));if(b)b.classList.toggle('on',sm||(!db.sel&&htab==='pr'));if(c)c.classList.toggle('on',dy);var cur=sm||(!db.sel&&htab==='pr')?'sum':dy?'day':(htab==='co'&&!db.sel)?'sup':'home';document.querySelectorAll('[data-appnav]').forEach(function(x){x.classList.toggle('on',x.dataset.appnav===cur)})}
 var _alT;function schedAlerts(){clearTimeout(_alT);_alT=setTimeout(renderAlerts,60)}
 function render(){renderAccs();renderMain();renderBar();schedAlerts();dateReviewBanner()}
 function dateReviewBanner(){
@@ -4892,7 +5037,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='5.0.1',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='5.1.0',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -5000,6 +5145,9 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'5.1.0',items:[
+  'شكل جديد للبرنامج: على الموبايل شريط تنقل تحت وزر إضافة عائم وبطاقات أوضح، وعلى الكمبيوتر قائمة جانبية خضراء وشريط علوي وجداول أوسع، بنفس ألوان وشعار الصيدلية.',
+  'الشكل بس اللي اتغيّر: الحسابات والمزامنة والبيانات زي ما هي بالحرف، وكل الشاشات والأزرار شغالة زي قبل كده.']},
  {v:'5.0.1',items:[
   'إصلاح: المزامنة كانت بتقف على الأجهزة اللي فيها بيانات قديمة (شكل «المستخدمين» في الملف)، وكانت بتقول «آخر محاولة فشلت». اتظبطت وبقت تقرأ الشكل القديم والجديد.']},
  {v:'5.0.0',items:[
@@ -5849,6 +5997,19 @@ if(auth&&sessOk())unlock();else showLock(auth?'login':'setup');
  window.addEventListener('resize',function(){hide()});
  window.addEventListener('beforeprint',function(){hide()});
 })();
+
+/* 5.1.0: rail (desktop) + bottom nav & FAB (mobile) — same screens, new shell */
+function appNav(k){
+ if(k==='set'){var s=document.getElementById('setBtn');if(s)s.click();return}
+ if(k==='sum'||k==='day'){db.sel=null;editId=null;from=to='';tab='st';htab=k;if(k==='day')hday=today();render();window.scrollTo(0,0);return}
+ htab='co';goHome();window.scrollTo(0,0)}
+document.querySelectorAll('[data-appnav]').forEach(function(b){b.onclick=function(){appNav(b.dataset.appnav)}});
+var _fab=document.getElementById('fabAdd');
+if(_fab)_fab.onclick=function(){
+ var amt=document.getElementById('fAmt');
+ if(acc()&&amt){amt.scrollIntoView({block:'center'});amt.focus();return}
+ htab='co';db.sel=null;render();
+ var q=document.querySelector('[data-qt="inv"]');if(q)q.click();else window.scrollTo(0,0)};
 })();
 </script>
 </body>

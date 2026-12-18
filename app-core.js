@@ -456,7 +456,7 @@ function renderHome(m){
 
 function renderBar(){
  var sm=!db.sel&&htab==='sum',dy=!db.sel&&htab==='day',a=document.getElementById('nbHome'),b=document.getElementById('nbSum'),c=document.getElementById('nbDay');
- if(a)a.classList.toggle('on',!sm&&!dy&&(db.sel||htab==='co'||htab==='ot'));if(b)b.classList.toggle('on',sm||(!db.sel&&htab==='pr'));if(c)c.classList.toggle('on',dy)}
+ if(a)a.classList.toggle('on',!sm&&!dy&&(db.sel||htab==='co'||htab==='ot'));if(b)b.classList.toggle('on',sm||(!db.sel&&htab==='pr'));if(c)c.classList.toggle('on',dy);var cur=sm||(!db.sel&&htab==='pr')?'sum':dy?'day':(htab==='co'&&!db.sel)?'sup':'home';document.querySelectorAll('[data-appnav]').forEach(function(x){x.classList.toggle('on',x.dataset.appnav===cur)})}
 var _alT;function schedAlerts(){clearTimeout(_alT);_alT=setTimeout(renderAlerts,60)}
 function render(){renderAccs();renderMain();renderBar();schedAlerts();dateReviewBanner()}
 function dateReviewBanner(){
@@ -1568,7 +1568,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='5.0.1',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='5.1.0',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -1676,6 +1676,9 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'5.1.0',items:[
+  'شكل جديد للبرنامج: على الموبايل شريط تنقل تحت وزر إضافة عائم وبطاقات أوضح، وعلى الكمبيوتر قائمة جانبية خضراء وشريط علوي وجداول أوسع، بنفس ألوان وشعار الصيدلية.',
+  'الشكل بس اللي اتغيّر: الحسابات والمزامنة والبيانات زي ما هي بالحرف، وكل الشاشات والأزرار شغالة زي قبل كده.']},
  {v:'5.0.1',items:[
   'إصلاح: المزامنة كانت بتقف على الأجهزة اللي فيها بيانات قديمة (شكل «المستخدمين» في الملف)، وكانت بتقول «آخر محاولة فشلت». اتظبطت وبقت تقرأ الشكل القديم والجديد.']},
  {v:'5.0.0',items:[
@@ -2525,4 +2528,17 @@ if(auth&&sessOk())unlock();else showLock(auth?'login':'setup');
  window.addEventListener('resize',function(){hide()});
  window.addEventListener('beforeprint',function(){hide()});
 })();
+
+/* 5.1.0: rail (desktop) + bottom nav & FAB (mobile) — same screens, new shell */
+function appNav(k){
+ if(k==='set'){var s=document.getElementById('setBtn');if(s)s.click();return}
+ if(k==='sum'||k==='day'){db.sel=null;editId=null;from=to='';tab='st';htab=k;if(k==='day')hday=today();render();window.scrollTo(0,0);return}
+ htab='co';goHome();window.scrollTo(0,0)}
+document.querySelectorAll('[data-appnav]').forEach(function(b){b.onclick=function(){appNav(b.dataset.appnav)}});
+var _fab=document.getElementById('fabAdd');
+if(_fab)_fab.onclick=function(){
+ var amt=document.getElementById('fAmt');
+ if(acc()&&amt){amt.scrollIntoView({block:'center'});amt.focus();return}
+ htab='co';db.sel=null;render();
+ var q=document.querySelector('[data-qt="inv"]');if(q)q.click();else window.scrollTo(0,0)};
 })();
