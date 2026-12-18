@@ -754,8 +754,8 @@ body.has-banner .topbar{top:var(--bkH,52px)}
  <link rel="manifest" href="manifest.webmanifest">
  <link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
  <link rel="apple-touch-icon" href="apple-touch-icon.png">
- <meta name="version" content="4.0.5">
- <script>window.PHARMACY_BUILD_VERSION='4.0.5';</script>
+ <meta name="version" content="4.1.0">
+ <script>window.PHARMACY_BUILD_VERSION='4.1.0';</script>
 </head>
 <body class="locked">
 <div id="lock" style="display:none"></div>
@@ -1663,6 +1663,12 @@ body.has-banner .topbar{top:var(--bkH,52px)}
     return files.length?files[0]:null;
   };
 
+  // كل ملفات مجلد البرنامج: محرك المزامنة بالعمليات بيحتاج يشوف سجلات كل الأجهزة.
+  GoogleDrive.prototype.children = async function () {
+    var fid = await this.folderId();
+    return await this._listExact("'" + fid + "' in parents and trashed=false");
+  };
+
   GoogleDrive.prototype.meta = async function (name) {
     var f = await this._find(name);
     return f ? { id: f.id, eTag: f.version, name: f.name, modified: f.modifiedTime } : null;
@@ -2550,6 +2556,8 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
     stamp: stamp,
     conflictName: conflictName,
     unite: uniteValue,                      // exported so a test can drive the merge rules directly
+    // دمج نسختين كاملتين بنفس قواعد المزامنة القديمة — بيستخدمه محرك العمليات مع الأجهزة القديمة
+    mergeDoc: function (base, a, b) { try { return uniteValue(base, a, b, tombstones(a), tombstones(b)); } catch (e) { return null; } },
     collectMissing: collectMissing,
     NO_MERGE: NO_MERGE,
     isEmptyDoc: isEmptyDoc,
@@ -2557,6 +2565,525 @@ var merged = uniteValue(base, a, b, tombstones(a), tombstones(b));
   };
 });
 
+</script>
+<script>
+/* =====================================================================================
+   حسابات الصيدلية — محرك المزامنة بالعمليات (المرحلة 1)
+
+   الفكرة: مفيش جهازين بيكتبوا نفس الملف. كل جهاز عنده ملف سجل خاص بيه على Drive
+   (ops-<device>.json) بيكتب فيه عملياته هو بس، وبيقرأ سجلات الأجهزة التانية ويدمجها
+   عند نفسه عملية عملية. ملف البيانات القديم (pharmacy-data.json) بيفضل موجود كمرآة
+   للنسخ القديمة (الكمبيوتر 4.0.4 مثلاً) لحد ما كل الأجهزة تتحدث.
+
+   العملية: {id, d(الجهاز), s(رقم متسلسل للجهاز), v(آخر نسخ شافها من الأجهزة التانية),
+             t(وقت للعرض), op(add|del|set|delta|delmark), e(acc|tx|user|trash|doc),
+             a(الحساب), r(السجل), f(الحقل), o(القيمة القديمة), n(الجديدة), x(الفرق)}
+   ===================================================================================== */
+window.PharmacyOps = (function () {
+  'use strict';
+
+  var VER = 1;
+  var SNAP_EVERY = 200;          // عدد العمليات في السجل قبل ما نعمله لقطة
+
+  function isPlain(o) { return !!o && typeof o === 'object' && !Array.isArray(o); }
+  function clone(o) { return o == null ? null : JSON.parse(JSON.stringify(o)); }
+  function num(v) { return typeof v === 'number' && isFinite(v); }
+  function round(v) { return Math.round(v * 100) / 100; }
+  function same(a, b) { return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b); }
+
+  /* الحقول الرقمية اللي بتتزامن كفرق. أي رقم تاني بيتزامن كقيمة. */
+  var DELTA = { tx: { amount: 1 }, acc: { term: 1 }, doc: { grace: 1 } };
+
+  /* ------------------------------------------------------------------ الفرق بين نسختين */
+
+  function diff(prev, next) {
+    var ops = [];
+    prev = prev || {}; next = next || {};
+
+    var pa = {}, na = {};
+    (prev.accounts || []).forEach(function (a) { if (a && a.id) pa[a.id] = a; });
+    (next.accounts || []).forEach(function (a) { if (a && a.id) na[a.id] = a; });
+
+    Object.keys(na).forEach(function (id) {
+      var n = na[id], p = pa[id];
+      if (!p) { ops.push({ op: 'add', e: 'acc', r: id, p: clone(n) }); return; }
+      var done = {};
+      Object.keys(n).concat(Object.keys(p)).forEach(function (f) {
+        if (f === 'tx' || done[f]) return;
+        done[f] = 1;
+        if (same(p[f], n[f])) return;
+        if (DELTA.acc[f] && num(p[f]) && num(n[f])) ops.push({ op: 'delta', e: 'acc', r: id, f: f, x: round(n[f] - p[f]) });
+        else ops.push({ op: 'set', e: 'acc', r: id, f: f, o: clone(p[f]), n: clone(n[f]) });
+      });
+      var pt = {}, nt = {};
+      (p.tx || []).forEach(function (t) { if (t && t.id) pt[t.id] = t; });
+      (n.tx || []).forEach(function (t) { if (t && t.id) nt[t.id] = t; });
+      Object.keys(nt).forEach(function (tid) {
+        var t2 = nt[tid], t1 = pt[tid];
+        if (!t1) { ops.push({ op: 'add', e: 'tx', a: id, r: tid, p: clone(t2) }); return; }
+        Object.keys(t2).forEach(function (f) {
+          if (same(t1[f], t2[f])) return;
+          if (DELTA.tx[f] && num(t1[f]) && num(t2[f])) ops.push({ op: 'delta', e: 'tx', a: id, r: tid, f: f, x: round(t2[f] - t1[f]) });
+          else ops.push({ op: 'set', e: 'tx', a: id, r: tid, f: f, o: clone(t1[f]), n: clone(t2[f]) });
+        });
+      });
+      Object.keys(pt).forEach(function (tid) { if (!nt[tid]) ops.push({ op: 'del', e: 'tx', a: id, r: tid }); });
+    });
+    Object.keys(pa).forEach(function (id) { if (!na[id]) ops.push({ op: 'del', e: 'acc', r: id }); });
+
+    [['users', 'user'], ['trash', 'trash']].forEach(function (pair) {
+      var coll = pair[0], kind = pair[1], p1 = {}, n1 = {};
+      (prev[coll] || []).forEach(function (x) { var k = x && (x.id || x.name); if (k) p1[k] = x; });
+      (next[coll] || []).forEach(function (x) { var k = x && (x.id || x.name); if (k) n1[k] = x; });
+      Object.keys(n1).forEach(function (k) { if (!p1[k]) ops.push({ op: 'add', e: kind, r: k, p: clone(n1[k]) }); });
+      Object.keys(p1).forEach(function (k) { if (!n1[k]) ops.push({ op: 'del', e: kind, r: k }); });
+    });
+
+    var pd = {};
+    (prev.del || []).forEach(function (x) { pd[x] = 1; });
+    (next.del || []).forEach(function (x) { if (!pd[x]) ops.push({ op: 'delmark', r: x }); });
+
+    ['grace', 'pname', 'logo', 'snooze', 'archive'].forEach(function (f) {
+      if (same(prev[f], next[f])) return;
+      if (DELTA.doc[f] && num(prev[f]) && num(next[f])) ops.push({ op: 'delta', e: 'doc', f: f, x: round(next[f] - prev[f]) });
+      else ops.push({ op: 'set', e: 'doc', f: f, o: clone(prev[f]), n: clone(next[f]) });
+    });
+
+    return ops;
+  }
+
+  /* ------------------------------------------------------------------ تطبيق العمليات */
+
+  function applyOne(doc, o) {
+    var acc = null, row = null, i;
+    if (o.e === 'doc') {
+      if (o.op === 'delta') { if (num(doc[o.f])) doc[o.f] = round(doc[o.f] + o.x); }
+      else doc[o.f] = o.n === undefined ? null : clone(o.n);
+      return true;
+    }
+    if (o.op === 'delmark') {
+      doc.del = Array.isArray(doc.del) ? doc.del : [];
+      if (doc.del.indexOf(o.r) < 0) { doc.del.push(o.r); return true; }
+      return false;
+    }
+    if (o.e === 'acc') {
+      doc.accounts = Array.isArray(doc.accounts) ? doc.accounts : [];
+      for (i = 0; i < doc.accounts.length; i++) if (doc.accounts[i] && doc.accounts[i].id === o.r) { acc = doc.accounts[i]; break; }
+      if (o.op === 'add') { if (!acc) { doc.accounts.push(clone(o.p)); return true; } return false; }
+      if (o.op === 'del') { if (acc) { doc.accounts.splice(doc.accounts.indexOf(acc), 1); return true; } return false; }
+      if (!acc) return false;
+      if (o.op === 'delta') { if (num(acc[o.f])) { acc[o.f] = round(acc[o.f] + o.x); return true; } return false; }
+      acc[o.f] = o.n === undefined ? null : clone(o.n);
+      return true;
+    }
+    if (o.e === 'tx') {
+      doc.accounts = Array.isArray(doc.accounts) ? doc.accounts : [];
+      for (i = 0; i < doc.accounts.length; i++) if (doc.accounts[i] && doc.accounts[i].id === o.a) { acc = doc.accounts[i]; break; }
+      if (!acc) return false;
+      acc.tx = Array.isArray(acc.tx) ? acc.tx : [];
+      for (i = 0; i < acc.tx.length; i++) if (acc.tx[i] && acc.tx[i].id === o.r) { row = acc.tx[i]; break; }
+      if (o.op === 'add') { if (!row) { acc.tx.push(clone(o.p)); return true; } return false; }
+      if (o.op === 'del') {
+        if (!row) return false;
+        acc.tx.splice(acc.tx.indexOf(row), 1);
+        doc.del = Array.isArray(doc.del) ? doc.del : [];
+        if (doc.del.indexOf(o.r) < 0) doc.del.push(o.r);
+        return true;
+      }
+      if (!row) return false;
+      if (o.op === 'delta') { if (num(row[o.f])) { row[o.f] = round(row[o.f] + o.x); return true; } return false; }
+      row[o.f] = o.n === undefined ? null : clone(o.n);
+      return true;
+    }
+    if (o.e === 'user' || o.e === 'trash') {
+      var key = o.e === 'user' ? 'users' : 'trash';
+      doc[key] = Array.isArray(doc[key]) ? doc[key] : [];
+      var at = -1;
+      for (i = 0; i < doc[key].length; i++) {
+        var x = doc[key][i] || {}, k = x.id || x.name;
+        if (k === o.r) { at = i; break; }
+      }
+      if (o.op === 'add') { if (at < 0) { doc[key].push(clone(o.p)); return true; } return false; }
+      if (o.op === 'del') { if (at >= 0) { doc[key].splice(at, 1); return true; } return false; }
+    }
+    return false;
+  }
+
+  function applyOps(doc, ops, applied) {
+    var out = clone(doc) || { accounts: [] };
+    applied = applied || {};
+    var changed = false, seen = {};
+    var list = (ops || []).slice().sort(function (a, b) {
+      return (a.s - b.s) || String(a.d).localeCompare(String(b.d));
+    });
+    for (var i = 0; i < list.length; i++) {
+      var o = list[i];
+      if (!o || !o.d || !(o.s > 0)) continue;
+      var k = o.d + '|' + o.s;
+      if (seen[k]) continue;
+      if ((applied[o.d] || 0) >= o.s) continue;
+      seen[k] = 1;
+      if (applyOne(out, o)) changed = true;
+      applied[o.d] = o.s;
+    }
+    return { doc: out, applied: applied, changed: changed };
+  }
+
+  /* ------------------------------------------------------------------ المحرك */
+
+  function create(cfg) {
+    cfg = cfg || {};
+    var drive = cfg.drive;
+    if (!drive) throw new Error('PharmacyOps needs a drive');
+    var device = String(cfg.deviceId || 'dev');
+    var dataName = cfg.dataName || 'pharmacy-data.json';
+    var pollMs = cfg.pollMs || 2500;
+    var snapEvery = cfg.snapEvery || SNAP_EVERY;
+    var pushDelay = cfg.pushDelay || 800;
+    var KEY = cfg.key || 'pharmacy-ops-v1';
+    var OK = KEY + '-outbox';
+    var storeGet = cfg.storeGet || function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+    var storeSet = cfg.storeSet || function (k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } };
+    var now = cfg.now || function () { return Date.now(); };
+
+    var status = { phase: 'off', lastAt: null, lastResult: 'none', pending: false, conflict: null, error: null, device: device };
+    var enabled = false, busy = false, paused = false, timer = null, pushTimer = null, fails = 0;
+    var cache = {};                 // name -> {version, text, parsed}
+    var base = null;                // نسخة البيانات وقت آخر توليد عمليات
+    var logLines = [];              // سجل المزامنة اللي بيتعرض للمستخدم
+
+    function loadMeta() {
+      var m = null;
+      try { m = JSON.parse(storeGet(KEY) || 'null'); } catch (e) { m = null; }
+      if (!m || typeof m !== 'object') m = {};
+      if (m.device !== device) { m = { device: device, seq: 0, uploaded: 0, applied: {} }; }
+      m.applied = m.applied || {};
+      if (typeof m.seq !== 'number') m.seq = 0;
+      if (typeof m.uploaded !== 'number') m.uploaded = 0;
+      return m;
+    }
+    var meta = loadMeta();
+
+    function saveMeta() { storeSet(KEY, JSON.stringify(meta)); }
+    function loadOutbox() {
+      var o = null;
+      try { o = JSON.parse(storeGet(OK) || 'null'); } catch (e) { o = null; }
+      return Array.isArray(o) ? o : [];
+    }
+    function saveOutbox() { storeSet(OK, outbox.length ? JSON.stringify(outbox) : null); }
+    var outbox = loadOutbox();
+
+    function emit(patch) {
+      for (var k in patch) if (Object.prototype.hasOwnProperty.call(patch, k)) status[k] = patch[k];
+      status.pending = outbox.length > 0;
+      status.device = device;
+      try { cfg.onStatus(status); } catch (e) { }
+    }
+    function note(text) {
+      logLines.push({ ts: now(), text: String(text) });
+      if (logLines.length > 300) logLines = logLines.slice(-300);
+      try { if (cfg.onLog) cfg.onLog(text); } catch (e) { }
+    }
+
+    /* ---------- القراءة والكتابة على Drive ---------- */
+
+    function parse(text) { try { return JSON.parse(text); } catch (e) { return null; } }
+
+    async function listAll() {
+      var rows = await drive.children();
+      var out = { ops: [], snaps: [], data: null };
+      (rows || []).forEach(function (f) {
+        if (!f || typeof f.name !== 'string') return;
+        var row = { name: f.name, id: f.id, version: String(f.version), modified: f.modifiedTime || '' };
+        if (f.name.indexOf('ops-') === 0 && /\.json$/i.test(f.name)) out.ops.push(row);
+        else if (f.name.indexOf('snap-') === 0 && /\.json$/i.test(f.name)) out.snaps.push(row);
+        else if (f.name === dataName) out.data = row;
+      });
+      return out;
+    }
+
+    async function load(row) {
+      var c = cache[row.name];
+      if (c && c.version === row.version && c.id === row.id) return c;
+      var text = await drive.readById(row.id);
+      var c2 = { id: row.id, version: row.version, text: text, parsed: parse(text) };
+      cache[row.name] = c2;
+      return c2;
+    }
+
+    async function put(name, text, row) {
+      var res = row
+        ? await drive.write(name, text, { ifMatch: row.version })
+        : await drive._create(name, text);
+      if (!res || res.status >= 400) return { status: (res && res.status) || 0, item: null };
+      cache[name] = { id: res.item.id, version: String(res.item.eTag), text: text, parsed: parse(text) };
+      return { status: res.status, item: res.item };
+    }
+
+    /* ---------- توليد العمليات من التغييرات المحلية ---------- */
+
+    function syncLocal() {
+      var doc = cfg.getDoc();
+      if (!doc) return 0;
+      if (!base) { base = clone(doc); return 0; }
+      var raw = diff(base, doc);
+      if (!raw.length) return 0;
+      var seen = {};
+      Object.keys(meta.applied || {}).forEach(function (d) { seen[d] = meta.applied[d]; });
+      raw.forEach(function (o) {
+        meta.seq += 1;
+        o.id = device + '-' + meta.seq;
+        o.d = device;
+        o.s = meta.seq;
+        o.t = now();
+        o.v = clone(meta.applied || {});
+        outbox.push(o);
+      });
+      base = clone(doc);
+      saveMeta(); saveOutbox();
+      note('اتسجل ' + raw.length + ' عملية محلية (لسه ' + outbox.length + ' في الطابور)');
+      return raw.length;
+    }
+
+    /* ---------- رفع سجل الجهاز ---------- */
+
+    async function flush(files) {
+      if (!outbox.length) return;
+      var name = 'ops-' + device + '.json';
+      var row = files && files.ops ? files.ops.filter(function (f) { return f.name === name; })[0] : null;
+      var cur = row ? await load(row) : null;
+      var doc = cur && cur.parsed ? cur.parsed : { v: VER, d: device, seq: 0, ops: [] };
+      var have = {};
+      (doc.ops || []).forEach(function (o) { if (o && o.id) have[o.id] = 1; });
+      var add = outbox.filter(function (o) { return !have[o.id]; });
+      if (!add.length) { outbox = []; saveOutbox(); return; }
+      doc.v = VER; doc.d = device;
+      doc.seq = Math.max(doc.seq || 0, meta.seq);
+      doc.ops = (doc.ops || []).concat(add);
+      var text = JSON.stringify(doc);
+      var res = await put(name, text, row);
+      if (res.status === 412) { delete cache[name]; note('سجل الجهاز اتغير تحت إيدينا، هنعيد المحاولة'); throw Object.assign(new Error('412'), { code: 'network' }); }
+      if (!res.item) throw new Error('رفع السجل فشل (' + res.status + ')');
+      meta.uploaded = Math.max(meta.uploaded, doc.seq);
+      outbox = [];
+      saveMeta(); saveOutbox();
+      note('اترفع سجل الجهاز لحد ' + meta.uploaded);
+    }
+
+    /* ---------- سحب ودمج سجلات الأجهزة التانية ---------- */
+
+    function dominates(a, b) {
+      for (var k in b) if (Object.prototype.hasOwnProperty.call(b, k)) if ((a[k] || 0) < b[k]) return false;
+      return true;
+    }
+
+    async function pull(files) {
+      var best = null;
+      for (var i = 0; i < files.snaps.length; i++) {
+        var c = await load(files.snaps[i]);
+        var s = c && c.parsed;
+        if (!s || !isPlain(s.state) || !isPlain(s.covered)) continue;
+        if (!best || dominates(s.covered, best.covered)) best = { covered: s.covered, state: s.state, name: files.snaps[i].name };
+      }
+      var startDoc, covered;
+      var canAdopt = best && dominates(best.covered, meta.applied || {}) && (best.covered[device] || 0) <= meta.uploaded;
+      if (canAdopt) {
+        startDoc = best.state; covered = clone(best.covered);
+      } else {
+        startDoc = cfg.getDoc(); covered = {};
+      }
+      var ops = [];
+      for (var j = 0; j < files.ops.length; j++) {
+        var f = files.ops[j];
+        var cc = await load(f);
+        var d = cc && cc.parsed;
+        if (!d || !Array.isArray(d.ops)) continue;
+        d.ops.forEach(function (o) {
+          if (!o || !o.d || !(o.s > 0)) return;
+          if (o.s <= (covered[o.d] || 0)) return;
+          ops.push(o);
+        });
+      }
+      var applied;
+      if (canAdopt) {
+        /* بدأنا من اللقطة: كل اللي قبلها جواها، وعملياتنا اللي بعدها هتتطبق من سجلنا */
+        applied = clone(covered) || {};
+      } else {
+        applied = clone(covered) || {};
+        Object.keys(meta.applied || {}).forEach(function (k) {
+          applied[k] = Math.max(applied[k] || 0, meta.applied[k]);
+        });
+        applied[device] = Math.max(applied[device] || 0, meta.seq);
+      }
+      if (!ops.length) {
+        if (best && startDoc !== cfg.getDoc()) {
+          if (!cfg.canApply()) return 'wait';
+          if (!cfg.applyDoc(clone(startDoc))) return 'wait';
+          base = clone(startDoc);
+        }
+        meta.applied = applied; saveMeta();
+        return false;
+      }
+      var res = applyOps(startDoc, ops, applied);
+      if (!res.changed) { meta.applied = res.applied; saveMeta(); return false; }
+      if (!cfg.canApply()) { note('وصلت عمليات وهنطبقها أول ما الإدخال يخلص'); return 'wait'; }
+      if (!cfg.applyDoc(res.doc)) return 'wait';
+      meta.applied = res.applied;
+      base = clone(res.doc);
+      saveMeta();
+      note('اتطبقت ' + ops.length + ' عملية من الأجهزة التانية');
+      return true;
+    }
+
+    /* ---------- لقطة عشان السجل ما يكبرش ---------- */
+
+    async function compact(files) {
+      if (outbox.length) return;
+      var name = 'ops-' + device + '.json';
+      var row = files.ops.filter(function (f) { return f.name === name; })[0];
+      if (!row) return;
+      var cur = await load(row);
+      if (!cur || !cur.parsed || (cur.parsed.ops || []).length < snapEvery) return;
+      var mine = Object.assign({}, meta.applied);
+      mine[device] = Math.max(mine[device] || 0, meta.seq);
+      for (var i = 0; i < files.snaps.length; i++) {
+        var c = await load(files.snaps[i]);
+        var s = c && c.parsed;
+        if (s && isPlain(s.covered) && !dominates(mine, s.covered)) { note('اللقطة اتأجلت: فيه جهاز لسه ما وصلتوش كل العمليات'); return; }
+      }
+      var snapName = 'snap-' + device + '.json';
+      var srow = files.snaps.filter(function (f) { return f.name === snapName; })[0];
+      var snap = { v: VER, d: device, covered: mine, state: clone(cfg.getDoc()), at: now() };
+      var r1 = await put(snapName, JSON.stringify(snap), srow);
+      if (!r1.item) return;
+      var empty = { v: VER, d: device, seq: meta.seq, ops: [] };
+      var r2 = await put(name, JSON.stringify(empty), row);
+      if (!r2.item) return;
+      note('اتعملت لقطة واتنضف السجل');
+    }
+
+    /* ---------- مرآة ملف البيانات القديم ---------- */
+
+    /* النسخ القديمة (الكمبيوتر 4.0.4) بتكتب ملف البيانات كله. بنقراه ونعمل نفس الدمج
+       القديم (base/local/remote) عشان تعديلاتها توصل، وتتحول بعدين لعمليات. */
+    async function absorbLegacy(files) {
+      if (!cfg.mergeDoc) return;
+      var row = files.data;
+      if (!row) return;
+      var cur = await load(row);
+      if (!cur || !cur.text) return;
+      if (meta.legacyText === cur.text) return;
+      if (!meta.legacyText) { meta.legacyText = cur.text; saveMeta(); return; }
+      var remote = parse(cur.text);
+      if (!remote || !Array.isArray(remote.accounts)) return;
+      var baseDoc = parse(meta.legacyText) || { accounts: [] };
+      var merged = null;
+      try { merged = cfg.mergeDoc(baseDoc, cfg.getDoc(), remote); } catch (e) { merged = null; }
+      meta.legacyText = cur.text;
+      saveMeta();
+      if (!merged) { note('ملف البيانات القديم اتغير ومقدرناش ندمجه'); return 'wait'; }
+      if (!cfg.canApply()) return 'wait';
+      if (!cfg.applyDoc(merged)) return 'wait';
+      base = clone(cfg.getDoc());
+      note('اتدمج تغيير من ملف البيانات القديم');
+      return true;
+    }
+
+    async function mirror(files) {
+      var text = cfg.serialize ? cfg.serialize() : JSON.stringify(cfg.getDoc());
+      var row = files.data;
+      var cur = row ? await load(row) : null;
+      if (cur && cur.text === text) return;
+      var res = await put(dataName, text, row);
+      if (res.item) { meta.legacyText = text; saveMeta(); }
+      else if (res.status === 412) { delete cache[dataName]; note('ملف البيانات اتغير، هنعيد كتابة المرآة'); }
+    }
+
+    async function backupOnce(files) {
+      if (meta.backedUp) return;
+      var row = files.data;
+      if (row) {
+        var cur = await load(row);
+        if (cur && cur.text) {
+          await drive.recoveryCopy(dataName, cur.text, device);
+          meta.legacyText = cur.text;
+          note('اتعملت نسخة احتياطية قبل أول تشغيل للنظام الجديد');
+        }
+      }
+      meta.backedUp = 1; saveMeta();
+    }
+
+    /* ---------- الدورة ---------- */
+
+    async function run() {
+      if (!enabled || busy || paused) return;
+      if (!cfg.online()) { emit({ phase: 'offline', lastResult: 'offline' }); schedule(pollMs); return; }
+      busy = true;
+      emit({ phase: 'syncing', error: null });
+      try {
+        syncLocal();
+        var files = await listAll();
+        await backupOnce(files);
+        await flush(files);
+        files = await listAll();
+        await absorbLegacy(files);
+        files = await listAll();
+        var pulled = await pull(files);
+        await mirror(files);
+        await compact(files);
+        fails = 0;
+        emit({ phase: 'ok', code: '', lastAt: now(), lastResult: pulled === 'wait' ? 'waiting' : 'ok', error: null });
+      } catch (e) {
+        fails += 1;
+        var code = (e && e.code) || '';
+        var phase = code === 'auth' ? 'auth' : (code === 'network' ? 'offline' : 'error');
+        emit({ phase: phase, code: code || 'error', lastResult: 'fail', error: (e && e.message) || 'error' });
+        note('المزامنة وقفت مؤقتًا: ' + ((e && e.message) || e));
+        if (cfg.debug && e && e.stack) console.log('OPS-ERR', e.stack);
+      } finally {
+        busy = false;
+        schedule(fails ? Math.min(30000, pollMs * Math.pow(2, Math.min(fails, 4))) : pollMs);
+      }
+      return { result: status.phase === 'ok' ? 'ok' : (status.phase === 'offline' ? 'offline' : 'error'), error: status.error };
+    }
+
+    function schedule(ms) {
+      if (!(pollMs > 0)) return;            // في الاختبارات بنشغل الدورة بإيدينا
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(function () { timer = null; run(); }, ms);
+    }
+
+    function touch() {
+      if (!enabled) return;
+      syncLocal();
+      if (pushTimer) clearTimeout(pushTimer);
+      pushTimer = setTimeout(function () { pushTimer = null; run(); }, pushDelay);
+      emit({ phase: outbox.length ? 'syncing' : status.phase });
+    }
+
+    return {
+      get enabled() { return enabled; },
+      set enabled(v) { this.setEnabled(v); },
+      status: function () { return status; },
+      log: function () { return logLines.slice(); },
+      setEnabled: function (v) {
+        enabled = !!v;
+        if (enabled) { if (!base) base = clone(cfg.getDoc()); run(); }
+        else { if (timer) clearTimeout(timer); timer = null; emit({ phase: 'off' }); }
+      },
+      touch: touch,
+      runNow: function () { if (!enabled) return Promise.resolve({ result: 'off' }); fails = 0; return run(); },
+      pause: function () { paused = true; if (timer) { clearTimeout(timer); timer = null; } },
+      resume: function () { paused = false; if (enabled) run(); },
+      flushNow: function () { return flush({ ops: [] }); },
+      busy: function () { return busy; },
+      _diff: diff,
+      _apply: applyOps
+    };
+  }
+
+  return { create: create, diff: diff, applyOps: applyOps, VER: VER, SNAP_EVERY: SNAP_EVERY };
+})();
 </script>
 <script>/* إعدادات مزامنة Google Drive — نفس القيم اللي في sync-config.js على الكمبيوتر.
    مفيش أي سر هنا: التطبيق public client وبيستخدم PKCE. من غير السطور دي الصفحة ما تعرفش
@@ -4141,7 +4668,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='4.0.5',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='4.1.0',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -4249,6 +4776,11 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'4.1.0',items:[
+  'المزامنة بقت بالعمليات: كل جهاز بيكتب سجله هو لوحده على Drive، ومحدش بيكتب فوق ملف التاني — فمفيش تعارض كتابة ولا نسخ مكررة.',
+  'التغيير بيظهر على الجهاز التاني في ثانيتين تقريبًا، ولو النت قطع التغييرات بتستنى في طابور وتطلع أول ما يرجع، من غير ما تتكرر.',
+  'الحذف بيتسجل كعملية حذف، والأرقام (المبالغ والأرصدة) بتتزامن كفرق مش كرقم نهائي، فلو الجهازين زوّدوا في نفس الوقت الاتنين بيتجمعوا.',
+  'قبل أول تشغيل للنظام الجديد البرنامج بيحفظ نسخة احتياطية من ملف بياناتك على Drive، وملف البيانات القديم بيفضل موجود زي ما هو.']},
  {v:'4.0.5',items:[
   'تاريخ الدفع الجديد بيفتح على النهارده، والفواتير والمرتجعات بيفتحوا على امبارح زي ما هما. كل نوع بتاريخه، ومش بيتأثر بآخر تاريخ سجلته.',
   'لو مسحت خانة التاريخ وحفظت، البرنامج مش بيحط تاريخ من عنده: بيوقف ويقولك «اكتب التاريخ». ولو بتعدّل حركة قديمة ومسحت تاريخها، بترجع لتاريخها الأصلي مش النهارده.',
@@ -4514,6 +5046,16 @@ function syncApplyRemote(text,expected){
  _dirty=false;_dbV++;
  try{render()}catch(e){}
  return syncSerialize()}
+/* نفس مسار syncApplyRemote: مابنستبدلش البيانات تحت إيد المستخدم، وبنحفظ محليًا الأول */
+function opsApplyDoc(doc){
+ if(!syncCanApply())return false;
+ var sel=db.sel;doc=cleanDb(doc);doc.sel=(sel&&doc.accounts.some(function(a){return a.id===sel}))?sel:null;
+ if(!localWrite(JSON.stringify(doc)))return false;
+ db=doc;mig();try{usersAdopt()}catch(e){}
+ _dirty=false;_dbV++;
+ try{render()}catch(e){}
+ return true;
+}
 function syncConfirmFirst(remoteText,localText){
  return new Promise(function(res){
   var n=0,m=0;
@@ -4543,10 +5085,33 @@ function syncBuild(){
  var S=window.PharmacySync,request;
  if(syncBridge&&syncBridge.graph)request=S.bridgeRequest(syncBridge);
  else request=S.browserRequest(syncMakeAuth());
+ var drv=(syncCfg.provider==='google')
+  ?new S.GoogleDrive({request:request,folderName:syncCfg.folderName||'حسابات الصيدلية'})
+  :new S.Drive({request:request});
+ /* المرحلة 1: مزامنة بالعمليات — كل جهاز بيكتب سجله هو بس. غير كده المحرك القديم. */
+ if(window.PharmacyOps&&syncCfg.provider==='google'){
+  var st={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},
+   set:function(k,v){try{if(v==null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch(e){}}};
+  syncEngine=window.PharmacyOps.create({
+   drive:drv,
+   deviceId:syncDeviceId(),
+   dataName:syncCfg.dataFile||'pharmacy-data.json',
+   pollMs:2500,
+   pushDelay:800,
+   getDoc:function(){return db},
+   applyDoc:function(doc){return opsApplyDoc(doc)},
+   canApply:function(){return syncCanApply()},
+   mergeDoc:function(b,a,c){return S.mergeDoc(b,a,c)},
+   serialize:function(){return syncSerialize()},
+   online:function(){return navigator.onLine!==false},
+   storeGet:st.get,
+   storeSet:st.set,
+   onStatus:function(x){syncStatus=x;if(x.phase==='auth'){try{syncArmGesture()}catch(e){}}syncAnnounce(x);syRender();syncChip()}
+  });
+  return syncEngine;
+ }
  syncEngine=new S.Engine({
-  drive:(syncCfg.provider==='google')
-   ?new S.GoogleDrive({request:request,folderName:syncCfg.folderName||'حسابات الصيدلية'})
-   :new S.Drive({request:request}),
+  drive:drv,
   name:syncCfg.dataFile||'pharmacy-data.json',
   pollMs:5000,
   pushFollowMs:300,
