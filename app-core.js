@@ -368,7 +368,7 @@ function homeRows(q,o){
  var S={inv:0,ret:0,pay:0,b:0,ar:0},h='';
  if(!l.length)h='<tr><td colspan="'+nc+'" class="empty">'+(src.length?emp('لا توجد نتائج','جرّب تغيير البحث أو الفلتر'):emp(o?'لا توجد حسابات أخرى بعد':'لا يوجد موردين بعد','اضغط زرار «'+(o?'+ حساب جديد':'+ مورد جديد')+'» اللي فوق'))+'</td></tr>';
  l.forEach(function(x){var t=x.t,ar=x.ar;S.ar+=ar;S.inv+=t.inv;S.ret+=t.ret;S.pay+=t.pay;S.b+=t.b;
-  h+='<tr data-id="'+x.a.id+'" style="cursor:pointer" title="اضغط لفتح الحساب"><td><b>'+esc(x.a.name)+'</b></td>'+(X?'<td data-label="الحركات"><span class="num">'+x.a.tx.length+'</span></td><td class="c-inv" data-label="الفواتير">'+fmt(t.inv)+'</td><td class="c-ret" data-label="المرتجعات">'+fmt(t.ret)+'</td><td class="c-pay" data-label="الدفع">'+fmt(t.pay)+'</td>':'')+(o?'':lastCell(x.a,'inv')+lastCell(x.a,'pay')+'<td data-label="المتأخرات"><b class="'+(ar>0?'due':'ok')+'">'+fmt(ar)+'</b></td>')+'<td class="bcol" data-label="الرصيد الحالي"><b class="'+(t.b>0?'bd':'ok')+'">'+fmt(t.b)+'</b></td></tr>'});
+  h+='<tr data-id="'+x.a.id+'" style="cursor:pointer" title="اضغط لفتح الحساب"><td><span class="nameCell">'+avHtml(x.a.name)+'<b>'+esc(x.a.name)+'</b></span></td>'+(X?'<td data-label="الحركات"><span class="num">'+x.a.tx.length+'</span></td><td class="c-inv" data-label="الفواتير">'+fmt(t.inv)+'</td><td class="c-ret" data-label="المرتجعات">'+fmt(t.ret)+'</td><td class="c-pay" data-label="الدفع">'+fmt(t.pay)+'</td>':'')+(o?'':lastCell(x.a,'inv')+lastCell(x.a,'pay')+'<td data-label="المتأخرات"><b class="'+(ar>0?'due':'ok')+'">'+fmt(ar)+'</b></td>')+'<td class="bcol" data-label="الرصيد الحالي"><b class="'+(t.b>0?'bd':'ok')+'">'+fmt(t.b)+'</b></td></tr>'});
  var f='<tr><th>الإجمالي (<span class="num">'+l.length+'</span> '+(o?'حساب':'مورد')+')</th>'+(X?'<th></th><th>'+fmt(S.inv)+'</th><th>'+fmt(S.ret)+'</th><th>'+fmt(S.pay)+'</th>':'')+(o?'':'<th></th><th></th><th>'+fmt(S.ar)+'</th>')+'<th style="font-size:16px">'+fmt(S.b)+'</th></tr>';
  return [h,f];
 }
@@ -430,6 +430,39 @@ function sumHtml(){
  h+=monthAllHtml();return h;
 }
 function welcomeHtml(){return '<div class="card welcome"><h1>أهلاً بيك في حسابات الصيدلية</h1><p>البرنامج بيحسب اللي عليك لكل مورد، وبينبّهك لما يكون فيه دفع متأخر أو ميعاده قرّب. ابدأ بالخطوات دي:</p><ol class="wsteps"><li><b>أضف أول مورد</b><span>اكتب اسمه، ولو عليك له فلوس من قبل اكتبها كرصيد سابق.</span></li><li><b>سجّل الفواتير</b><span>كل فاتورة بتستلمها: تاريخها ومبلغها ورقمها.</span></li><li><b>سجّل الدفع</b><span>كل مبلغ بتدفعه للمورد، والبرنامج يحسب الباقي والمتأخر لوحده.</span></li></ol><div class="row np"><button id="wAdd" data-addacc="sup">+ أضف أول مورد</button></div></div>'}
+
+/* ---- لوحة المعاينة (عرض فقط، قراءة من البيانات الموجودة، ما بتكتبش أي بيانات) ---- */
+var AVC=['#0e7c66','#2563eb','#d97706','#7c3aed','#db2777','#0891b2','#65a30d','#dc2626'];
+function avHtml(name){var n=(name||'؟').trim(),c=AVC[(n.charCodeAt(0)||0)%AVC.length];
+ return '<span class="av" style="background:'+c+'" aria-hidden="true">'+esc(n.charAt(0))+'</span>'}
+function dashHtml(kp){
+ var td=today(),mk=td.slice(0,7),ti=0,tiN=0,tp=0,tpN=0,mr=0,mrN=0,late=[],moves=[];
+ sups().forEach(function(a){var ar=aging(a).arrears;
+  if(ar>0)late.push({a:a,ar:ar,b:totals(a).b});
+  posted(a).forEach(function(t){
+   if(t.date===td&&t.type==='inv'){ti+=t.amount;tiN++}
+   if(t.date===td&&t.type==='pay'){tp+=t.amount;tpN++}
+   if(t.date.slice(0,7)===mk&&t.type==='ret'){mr+=t.amount;mrN++}
+   if(t.type!=='open')moves.push({a:a,t:t})})});
+ late.sort(function(x,y){return y.ar-x.ar});
+ moves.sort(function(x,y){return x.t.date<y.t.date?1:x.t.date>y.t.date?-1:(y.t.ts||0)-(x.t.ts||0)});
+ var ico=function(d){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>'};
+ var card=function(cls,ic,label,val,sub){return '<div class="dstat '+cls+'"><span class="dic">'+ico(ic)+'</span><div class="dtxt"><small>'+label+'</small><b>'+fmt(val)+'</b><small class="dsub">'+sub+'</small></div></div>'};
+ var h='<section class="dash np" aria-label="ملخص اليوم والشهر"><div class="dstats">'
+  +card('c-inv','<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6"/>','فواتير اليوم',ti,'<span class="num">'+tiN+'</span> فاتورة')
+  +card('c-pay','<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>','دفعات اليوم',tp,'<span class="num">'+tpN+'</span> دفعة')
+  +card('c-ret','<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>','مرتجعات الشهر',mr,'<span class="num">'+mrN+'</span> مرتجع')
+  +card('c-late','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>','متأخرات',kp.ar,kp.lateN?'<span class="num">'+kp.lateN+'</span> مورد متأخر':'مفيش متأخرات')
+  +'</div>';
+ var chart=monthChart(true);
+ if(chart)h+='<div class="card dcard"><div class="dhead"><h2>شهور</h2><small>فواتير ومرتجعات ودفع آخر 6 شهور</small></div>'+chart+'</div>';
+ if(late.length)h+='<div class="card dcard"><div class="dhead"><h2>متأخرات محتاجة متابعة</h2></div>'
+  +late.slice(0,5).map(function(x){return '<div class="drow" data-id="'+x.a.id+'" role="button" tabindex="0" title="اضغط لفتح الحساب">'+avHtml(x.a.name)+'<div class="dmain"><b>'+esc(x.a.name)+'</b><small>إجمالي المستحق '+fmt(x.b)+'</small></div><b class="due">'+fmt(x.ar)+'</b></div>'}).join('')+'</div>';
+ if(moves.length)h+='<div class="card dcard"><div class="dhead"><h2>أحدث الحركات</h2></div>'
+  +moves.slice(0,6).map(function(x){var t=x.t,sg=t.type==='inv'?'+':'−';
+   return '<div class="drow" data-id="'+x.a.id+'" role="button" tabindex="0" title="اضغط لفتح الحساب">'+avHtml(x.a.name)+'<div class="dmain"><b>'+esc(x.a.name)+'</b><small><span class="dchip t-'+t.type+'">'+NAME[t.type]+(t.no?' <span class="num">'+esc(t.no)+'</span>':'')+'</span> '+D(t.date)+'</small></div><b class="'+(t.type==='inv'?'bd':'ok')+'"><span class="num">'+sg+'</span>'+fmt(t.amount)+'</b></div>'}).join('')+'</div>';
+ return h+'</section>'}
+
 function renderHome(m){
  var o=htab==='ot';
  if(htab==='sum'){m.innerHTML='<div class="page"><div class="card"><div class="pr"><div>إجمالي المديونية كاملة - تاريخ الطباعة: '+today()+'</div><br></div><div class="np" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px"><h1 style="margin:0">إجمالي المديونية كاملة</h1><button class="sec" data-go="pr">تقرير فترة (مدفوعات / فواتير)</button>'+printMenu('pagePrint')+'</div>'+sumHtml()+'</div></div>';return}
@@ -443,14 +476,14 @@ function renderHome(m){
   SH+='<div class="stat r">المتأخرات<b>'+fmt(kp.ar)+'</b><small>'+(kp.lateN?'<span class="num">'+kp.lateN+'</span> مورد متأخر':'مفيش موردين متأخرين')+'</small></div>';
   if(fullMode)SH+='<div class="stat">فواتير الشهر<b>'+fmt(kp.mi)+'</b></div><div class="stat">مدفوع الشهر<b>'+fmt(kp.mp)+'</b></div>';
  }
- SH+='</div>'+(o?'':'<div class="otherNote np">حسابات أخرى: <b>'+fmt(G.oth.b)+'</b></div>'+(fullMode?homeChart():''));
+ SH+='</div>'+(o?'':'<div class="otherNote np">حسابات أخرى: <b>'+fmt(G.oth.b)+'</b></div>');
  var head='<div class="hhead np"><h1 style="margin:0">القائمة الرئيسية</h1></div><div class="pr"><div>القائمة الرئيسية: '+(o?'حسابات أخرى':'كل الموردين')+' - تاريخ الطباعة: '+today()+'</div><br></div>';
  var bar='<div class="hbar np"><div class="tabs" style="margin:0"><button data-htab="co" class="'+(htab==='co'?'on':'')+'">الموردين<span class="cnt num">'+sups().length+'</span></button><button data-htab="ot" class="'+(htab==='ot'?'on':'')+'">حسابات أخرى<span class="cnt num">'+oths().length+'</span></button></div><div class="qacts" id="qaBar"><button data-qt="inv">+ فاتورة</button><button data-qt="pay" class="sec">+ دفع</button><button class="sec" data-addacc="'+(o?'oth':'sup')+'">'+(o?'+ حساب جديد':'+ مورد جديد')+'</button></div></div>';
  var SO=[['',o?'ترتيب: الأعلى رصيد':'ترتيب: الأكثر متأخرات'],['bal','ترتيب: الأعلى مديونية'],['name','ترتيب: الاسم (أ-ي)'],['last','ترتيب: الأحدث حركة']];
  var mode='<div class="seg mseg" id="modeSeg" role="group" aria-label="تفاصيل القائمة"><button data-mode="s" aria-pressed="'+!fullMode+'" class="'+(fullMode?'':'on')+'">مختصر</button><button data-mode="f" aria-pressed="'+fullMode+'" class="'+(fullMode?'on':'')+'">كل التفاصيل</button></div>';
  var tool='<div class="np htool"><div class="searchSlot" id="homeSearch"></div><select id="hs" title="ترتيب" aria-label="ترتيب القائمة">'+SO.map(function(q){return '<option value="'+q[0]+'"'+(hs===q[0]?' selected':'')+'>'+q[1]+'</option>'}).join('')+'</select>'+mode+printMenu('expDD','expAllBtn','waHome',true)+'</div>'+chipsHtml(o);
  var tbl='<div class="tw mobileRowsWrap" id="hTable"><table class="mobileRows"><thead><tr><th>'+(o?'الحساب':'المورد')+'</th>'+(X?'<th>الحركات</th><th>الفواتير</th><th>المرتجعات</th><th>الدفع</th>':'')+(o?'':'<th>آخر فواتير</th><th>آخر دفع</th><th>المتأخرات'+'</th>')+'<th>الرصيد الحالي'+'</th></tr></thead><tbody id="hb">'+r[0]+'</tbody><tfoot id="hf">'+r[1]+'</tfoot></table></div>';
- m.innerHTML='<div class="page">'+head+bar+SH+'<div class="card">'+tool+tbl+'</div></div>';
+ m.innerHTML='<div class="page">'+head+bar+SH+(o?'':dashHtml(kp))+'<div class="card">'+tool+tbl+'</div></div>';
  document.getElementById('homeSearch').appendChild(document.getElementById('accountSearch'));
  document.getElementById('sideSearch').hidden=true;
 }
