@@ -1348,3 +1348,37 @@ td{padding:14px 16px;font-size:15px}
   .tw th,.tw td{padding-inline:12px}
   .nameCell .av{width:34px;height:34px}
 }
+
+/* إصلاحات شريف 2026-12-19: قوائم منسدلة جوه الشاشة، لون موحد لنفس المهمة، مربع لون بس */
+.ddm{left:auto;inset-inline-start:0;min-width:min(200px,calc(100vw - 32px));max-width:min(280px,calc(100vw - 32px));z-index:120}
+.ddm button{min-height:48px;border-radius:13px;text-align:start;padding-inline:14px}
+select{min-width:0;max-width:100%}
+.dayTools,.prTools,.accountTools,.htool{min-width:0}
+.dayTools .f,.prTools .f,.accountTools .f{min-width:0}
+@media (max-width:700px){
+  .dayTools,.prTools{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}
+  .dayTools .printActions{justify-self:stretch}
+}
+/* حفظ PDF: أخضر الهوية ثابت في كل الصفحات (كان أبيض quiet في الرئيسية والمورد) */
+.printActions .pdfBtn,.printActions.quiet .pdfBtn,
+.printActions .printMore,.printActions.quiet .printMore{
+  background:linear-gradient(180deg,var(--g2),var(--g));color:var(--onG);border:0;box-shadow:0 1px 2px color-mix(in srgb,var(--g) 22%,transparent)}
+.printActions .printMore svg{width:20px;height:20px;display:block;margin:auto}
+/* مربع المورد/الموظف: لون بس من غير حرف */
+.av{width:20px;height:20px;border-radius:7px}
+.nameCell .av{width:16px;height:16px;border-radius:6px}
+#lock .urow .uava{width:20px;height:20px;border-radius:7px;background:var(--g)}
+@media (max-width:700px){.av{width:20px;height:20px}}
+/* نفس النوع = نفس اللون في كل الصفحات: فاتورة أزرق، مرتجع بنفسجي، دفع أخضر */
+.c-inv{color:#2563eb}
+.c-ret{color:#7c3aed}
+.c-pay{color:#0e7c66}
+:root[data-theme=dark] .c-inv{color:#60a5fa}
+:root[data-theme=dark] .c-ret{color:#a78bfa}
+:root[data-theme=dark] .c-pay{color:#2dd4bf}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .c-inv{color:#60a5fa}:root:not([data-theme=light]) .c-ret{color:#a78bfa}:root:not([data-theme=light]) .c-pay{color:#2dd4bf}}
+/* الحذف أحمر في كل مكان، والتعديل/النقل ثانوي موحد */
+button.del:not(.ed){background:var(--rl);color:var(--red)}
+button.del:not(.ed):hover{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
+button.del.ed{background:var(--hov);color:var(--ink)}
+button.del.ed:hover{background:var(--gl);color:var(--gd)}

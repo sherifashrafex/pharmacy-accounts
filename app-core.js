@@ -433,8 +433,8 @@ function welcomeHtml(){return '<div class="card welcome"><h1>أهلاً بيك �
 
 /* ---- لوحة المعاينة (عرض فقط، قراءة من البيانات الموجودة، ما بتكتبش أي بيانات) ---- */
 var AVC=['#0e7c66','#2563eb','#d97706','#7c3aed','#db2777','#0891b2','#65a30d','#dc2626'];
-function avHtml(name){var n=(name||'؟').trim(),c=AVC[(n.charCodeAt(0)||0)%AVC.length];
- return '<span class="av" style="background:'+c+'" aria-hidden="true">'+esc(n.charAt(0))+'</span>'}
+function avHtml(name){var n=(name||'').trim(),c=AVC[(n.charCodeAt(0)||0)%AVC.length];
+ return '<span class="av" style="background:'+c+'" aria-hidden="true"></span>'}
 function dashHtml(kp){
  var td=today(),mk=td.slice(0,7),ti=0,tiN=0,tp=0,tpN=0,mr=0,mrN=0,late=[],moves=[];
  sups().forEach(function(a){var ar=aging(a).arrears;
@@ -988,7 +988,7 @@ function renderPick(){
  var h='<div class="card box upick"><span class="ulogo"><svg viewBox="0 0 24 24"><path d="M4 11h16a8 8 0 0 1-16 0z"/><path d="M12 19v2M8 21h8"/><path d="M15.5 3.5l-4.6 5.2a1.8 1.8 0 0 0 2.5 2.5l4.6-5.2a1.8 1.8 0 0 0-2.5-2.5z"/></svg></span><h1>حسابات الصيدلية</h1><p class="usub">اختار مين داخل على البرنامج</p><div class="ulist">';
  L.forEach(function(u){
   var sub=esc(u.mgr?(String(u.name||'')===String(u.role||'')?'الحساب الأساسي':'مدير الحسابات'):'موظف');
-  h+='<button class="urow'+(u.user===last?' last':'')+'" data-pick="'+esc(u.k)+'"><span class="uava">'+esc(u.ini)+'</span><span class="utx"><b>'+esc(u.name)+'</b><small>'+sub+'</small></span><span class="uch">‹</span></button>'});
+  h+='<button class="urow'+(u.user===last?' last':'')+'" data-pick="'+esc(u.k)+'"><span class="uava" style="background:'+AVC[((u.name||'').charCodeAt(0)||0)%AVC.length]+'" aria-hidden="true"></span><span class="utx"><b>'+esc(u.name)+'</b><small>'+sub+'</small></span><span class="uch">‹</span></button>'});
  h+='</div><div class="err" id="lerr"></div></div>';
  lockEl.innerHTML=h;lockEl.dataset.mode='pick';lockEl.style.display='flex';document.body.classList.add('locked');addEyes(lockEl);
 }
@@ -1403,8 +1403,13 @@ function applyPaper(){var P=PAPERS[paper]||PAPERS.A4,st=document.getElementById(
 function pdfName(){var a=acc();if(a)return (tab==='mo'?'تقرير-شهري-':tab==='docs'?(listKind==='inv'?'فواتير-':'مرتجعات-'):(statementKind==='pay'?'كشف-مدفوعات-':'كشف-حساب-'))+a.name+'-'+today();if(htab==='day')return 'حركة-يوم-'+hday;if(htab==='sum')return 'إجمالي-المديونية-'+today();if(htab==='pr')return 'تقرير-فترة-'+prF+'-'+prT;if(htab==='guide')return 'دليل-الاستخدام';return (htab==='ot'?'حسابات-أخرى-':'قائمة-الموردين-')+today()}
 function printMenu(id,exp,wa,quiet){
  var ax=exp==='expAllBtn'?'expAllXlsx':'xlsx',ac=exp==='expAllBtn'?'expAllCsv':'csv';
- return '<div class="dd printActions'+(quiet?' quiet':'')+'" id="'+id+'"><button type="button" class="primary pdfBtn" data-act="pdf">حفظ PDF</button><button type="button" class="sec printMore" data-ddt="1" data-act="more" aria-label="المزيد" title="المزيد" aria-expanded="false" aria-controls="'+id+'Opts">▾</button><div class="ddm" id="'+id+'Opts"><button class="sec" data-act="print">طباعة</button>'+(exp?'<button class="sec" data-act="'+ax+'">تصدير Excel</button><button class="sec" data-act="'+ac+'">تصدير CSV</button>':'')+(wa?'<button class="sec" data-act="'+wa+'">نص واتساب</button>':'')+'</div></div>'}
-function menuSet(d,open){d.classList.toggle('open',open);d.querySelector('[data-ddt]').setAttribute('aria-expanded',String(open))}
+ return '<div class="dd printActions'+(quiet?' quiet':'')+'" id="'+id+'"><button type="button" class="primary pdfBtn" data-act="pdf">حفظ PDF</button><button type="button" class="sec printMore" data-ddt="1" data-act="more" aria-label="المزيد" title="المزيد" aria-expanded="false" aria-controls="'+id+'Opts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="ddm" id="'+id+'Opts"><button class="sec" data-act="print">طباعة</button>'+(exp?'<button class="sec" data-act="'+ax+'">تصدير Excel</button><button class="sec" data-act="'+ac+'">تصدير CSV</button>':'')+(wa?'<button class="sec" data-act="'+wa+'">نص واتساب</button>':'')+'</div></div>'}
+function menuSet(d,open){d.classList.toggle('open',open);d.querySelector('[data-ddt]').setAttribute('aria-expanded',String(open));
+ var m=d.querySelector('.ddm');if(!m)return;m.style.transform='';
+ if(open){var r=m.getBoundingClientRect(),dx=0;
+  if(r.right>window.innerWidth-8)dx=window.innerWidth-8-r.right;
+  if(r.left+dx<8)dx=8-r.left;
+  if(dx)m.style.transform='translateX('+dx+'px)'}}
 var _pgTmp=false;
 function prepPrint(){if(db.sel&&!pgAll&&document.querySelector('[data-pg]')){pgAll=true;_pgTmp=true;renderMain()}}
 function donePrint(){if(_pgTmp){_pgTmp=false;pgAll=false;renderMain()}}
