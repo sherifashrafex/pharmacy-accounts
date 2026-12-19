@@ -436,11 +436,11 @@ var AVC=['#0e7c66','#2563eb','#d97706','#7c3aed','#db2777','#0891b2','#65a30d','
 function avHtml(name){var n=(name||'').trim(),c=AVC[(n.charCodeAt(0)||0)%AVC.length];
  return '<span class="av" style="background:'+c+'" aria-hidden="true"></span>'}
 function dashHtml(kp){
- var td=today(),mk=td.slice(0,7),ti=0,tiN=0,tp=0,tpN=0,mr=0,mrN=0,late=[],moves=[];
+ var td=today(),yd=yday(),mk=td.slice(0,7),ti=0,tiN=0,tp=0,tpN=0,mr=0,mrN=0,late=[],moves=[];
  sups().forEach(function(a){var ar=aging(a).arrears;
   if(ar>0)late.push({a:a,ar:ar,b:totals(a).b});
   posted(a).forEach(function(t){
-   if(t.date===td&&t.type==='inv'){ti+=t.amount;tiN++}
+   if((t.date===td||t.date===yd)&&t.type==='inv'){ti+=t.amount;tiN++}
    if(t.date===td&&t.type==='pay'){tp+=t.amount;tpN++}
    if(t.date.slice(0,7)===mk&&t.type==='ret'){mr+=t.amount;mrN++}
    if(t.type!=='open')moves.push({a:a,t:t})})});
