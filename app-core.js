@@ -426,7 +426,7 @@ function sumHtml(){
   row('الموردين',G.sup)+row('حسابات أخرى',G.oth)+
   '</tbody><tfoot><tr><th>الإجمالي الكلي</th><th><span class="num">'+T.n+'</span></th><th>'+fmt(T.inv)+'</th><th>'+fmt(T.ret)+'</th><th>'+fmt(T.pay)+'</th><th style="font-size:16px">'+fmt(T.b)+'</th></tr></tfoot></table></div>';
  var c=sups().length?chartHtml()+monthChart():'';
- if(sups().length)h+='<h2 class="np" style="margin-top:16px">ملخص الموردين</h2>'+kpiHtml()+(c?'<div class="ins np">'+c+'</div>':'');
+ if(sups().length)h+='<h2 class="np supSummaryHead">ملخص الموردين</h2>'+kpiHtml()+(c?'<div class="ins supCharts np">'+c+'</div>':'');
  h+=monthAllHtml();return h;
 }
 function welcomeHtml(){return '<div class="card welcome"><h1>أهلاً بيك في حسابات الصيدلية</h1><p>البرنامج بيحسب اللي عليك لكل مورد، وبينبّهك لما يكون فيه دفع متأخر أو ميعاده قرّب. ابدأ بالخطوات دي:</p><ol class="wsteps"><li><b>أضف أول مورد</b><span>اكتب اسمه، ولو عليك له فلوس من قبل اكتبها كرصيد سابق.</span></li><li><b>سجّل الفواتير</b><span>كل فاتورة بتستلمها: تاريخها ومبلغها ورقمها.</span></li><li><b>سجّل الدفع</b><span>كل مبلغ بتدفعه للمورد، والبرنامج يحسب الباقي والمتأخر لوحده.</span></li></ol><div class="row np"><button id="wAdd" data-addacc="sup">+ أضف أول مورد</button></div></div>'}
@@ -435,7 +435,7 @@ function welcomeHtml(){return '<div class="card welcome"><h1>أهلاً بيك �
 var AVC=['#0e7c66','#2563eb','#d97706','#7c3aed','#db2777','#0891b2','#65a30d','#dc2626'];
 function avHtml(name){var n=(name||'').trim(),c=AVC[(n.charCodeAt(0)||0)%AVC.length];
  return '<span class="av" style="background:'+c+'" aria-hidden="true"></span>'}
-function dashHtml(kp){
+function dashParts(kp){
  var td=today(),yd=yday(),mk=td.slice(0,7),ti=0,tiN=0,tp=0,tpN=0,mr=0,mrN=0,late=[],moves=[];
  sups().forEach(function(a){var ar=aging(a).arrears;
   if(ar>0)late.push({a:a,ar:ar,b:totals(a).b});
@@ -448,19 +448,19 @@ function dashHtml(kp){
  moves.sort(function(x,y){return x.t.date<y.t.date?1:x.t.date>y.t.date?-1:(y.t.ts||0)-(x.t.ts||0)});
  var ico=function(d){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>'};
  var card=function(cls,ic,label,val,sub){return '<div class="dstat '+cls+'"><span class="dic">'+ico(ic)+'</span><div class="dtxt"><small>'+label+'</small><b>'+fmt(val)+'</b><small class="dsub">'+sub+'</small></div></div>'};
- var h='<section class="dash np" aria-label="ملخص اليوم"><div class="dstats">'
+ var cards='<section class="dash np" aria-label="ملخص اليوم"><div class="dstats">'
   +card('c-inv','<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6"/>','فواتير اليوم',ti,'<span class="num">'+tiN+'</span> فاتورة')
   +card('c-pay','<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>','دفعات اليوم',tp,'<span class="num">'+tpN+'</span> دفعة')
   +card('c-ret','<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>','مرتجعات اليوم',mr,'<span class="num">'+mrN+'</span> مرتجع')
-  +'</div>';
- var chart=monthChart(true);
- if(chart)h+='<div class="card dcard"><div class="dhead"><h2>شهور</h2><small>فواتير ومرتجعات ودفع آخر 6 شهور</small></div>'+chart+'</div>';
- if(late.length)h+='<div class="card dcard"><div class="dhead"><h2>متأخرات محتاجة متابعة</h2></div>'
+  +'</div></section>';
+ var extra='',chart=monthChart(true);
+ if(chart)extra+='<div class="card dcard"><div class="dhead"><h2>شهور</h2><small>فواتير ومرتجعات ودفع آخر 6 شهور</small></div>'+chart+'</div>';
+ if(late.length)extra+='<div class="card dcard"><div class="dhead"><h2>متأخرات محتاجة متابعة</h2></div>'
   +late.slice(0,5).map(function(x){return '<div class="drow" data-id="'+x.a.id+'" role="button" tabindex="0" title="اضغط لفتح الحساب">'+avHtml(x.a.name)+'<div class="dmain"><b>'+esc(x.a.name)+'</b><small>إجمالي المستحق '+fmt(x.b)+'</small></div><b class="due">'+fmt(x.ar)+'</b></div>'}).join('')+'</div>';
- if(moves.length)h+='<div class="card dcard"><div class="dhead"><h2>أحدث الحركات</h2></div>'
+ if(moves.length)extra+='<div class="card dcard"><div class="dhead"><h2>أحدث الحركات</h2></div>'
   +moves.slice(0,6).map(function(x){var t=x.t,sg=t.type==='inv'?'+':'−';
    return '<div class="drow" data-id="'+x.a.id+'" role="button" tabindex="0" title="اضغط لفتح الحساب">'+avHtml(x.a.name)+'<div class="dmain"><b>'+esc(x.a.name)+'</b><small><span class="dchip t-'+t.type+'">'+NAME[t.type]+(t.no?' <span class="num">'+esc(t.no)+'</span>':'')+'</span> '+D(t.date)+'</small></div><b class="'+(t.type==='inv'?'bd':'ok')+'"><span class="num">'+sg+'</span>'+fmt(t.amount)+'</b></div>'}).join('')+'</div>';
- return h+'</section>'}
+ return {cards:cards,extra:extra?'<section class="dash dashExtra np" aria-label="تفاصيل إضافية">'+extra+'</section>':''}}
 
 function renderHome(m){
  var o=htab==='ot';
@@ -482,7 +482,8 @@ function renderHome(m){
  var mode='<div class="seg mseg" id="modeSeg" role="group" aria-label="تفاصيل القائمة"><button data-mode="s" aria-pressed="'+!fullMode+'" class="'+(fullMode?'':'on')+'">مختصر</button><button data-mode="f" aria-pressed="'+fullMode+'" class="'+(fullMode?'on':'')+'">كل التفاصيل</button></div>';
  var tool='<div class="np htool"><div class="searchSlot" id="homeSearch"></div><select id="hs" title="ترتيب" aria-label="ترتيب القائمة">'+SO.map(function(q){return '<option value="'+q[0]+'"'+(hs===q[0]?' selected':'')+'>'+q[1]+'</option>'}).join('')+'</select>'+mode+printMenu('expDD','expAllBtn','waHome',true)+'</div>'+chipsHtml(o);
  var tbl='<div class="tw mobileRowsWrap" id="hTable"><table class="mobileRows"><thead><tr><th>'+(o?'الحساب':'المورد')+'</th>'+(X?'<th>الحركات</th><th>الفواتير</th><th>المرتجعات</th><th>الدفع</th>':'')+(o?'':'<th>آخر فواتير</th><th>آخر دفع</th><th>المتأخرات'+'</th>')+'<th>الرصيد الحالي'+'</th></tr></thead><tbody id="hb">'+r[0]+'</tbody><tfoot id="hf">'+r[1]+'</tfoot></table></div>';
- m.innerHTML='<div class="page">'+head+bar+SH+(o?'':dashHtml(kp))+'<div class="card">'+tool+tbl+'</div></div>';
+ var dp=o?{cards:'',extra:''}:dashParts(kp);
+ m.innerHTML='<div class="page">'+head+bar+SH+dp.cards+'<div class="card supCard"><div class="supHead np"><h2>'+(o?'تفاصيل الحسابات الأخرى':'تفاصيل الموردين')+'</h2></div>'+tool+tbl+'</div>'+(fullMode&&!o?dp.extra:'')+'</div>';
  document.getElementById('homeSearch').appendChild(document.getElementById('accountSearch'));
  document.getElementById('sideSearch').hidden=true;
 }
@@ -1352,7 +1353,7 @@ function kpiVals(){var mk=today().slice(0,7),lateN=0,mi=0,mp=0,ar=0;
  sups().forEach(function(a){var overdue=aging(a).arrears;ar+=overdue;if(overdue>0)lateN++;posted(a).forEach(function(t){if(t.date.slice(0,7)===mk){if(t.type==='inv')mi+=t.amount;else if(t.type==='pay')mp+=t.amount}})});
  return {lateN:lateN,mi:mi,mp:mp,ar:ar}}
 function kpiHtml(){var k=kpiVals(),lateN=k.lateN,mi=k.mi,mp=k.mp;
- return '<div class="stats quiet np"><div class="stat r">موردين لهم متأخرات<b><span class="num">'+lateN+'</span></b></div><div class="stat">فواتير هذا الشهر<b>'+fmt(mi)+'</b></div><div class="stat">مدفوع هذا الشهر<b>'+fmt(mp)+'</b></div></div>'}
+ return '<div class="stats quiet supSummary np"><div class="stat r">موردين لهم متأخرات<b><span class="num">'+lateN+'</span></b></div><div class="stat">فواتير هذا الشهر<b>'+fmt(mi)+'</b></div><div class="stat">مدفوع هذا الشهر<b>'+fmt(mp)+'</b></div></div>'}
 function monthChart(bodyOnly){var ks=lastMonths(6),M=monthSums(sups(),ks),mx=0;ks.forEach(function(k){mx=Math.max(mx,M[k].inv,M[k].ret,M[k].pay)});if(!mx)return '';
  return (bodyOnly?'':'<div class="card np"><h2>حركة آخر 6 شهور</h2>')+'<div class="mc">'+ks.map(function(k){var m=M[k];return '<div class="col"><div class="bars">'+['inv','ret','pay'].map(function(t,i){return '<i class="i'+(i+1)+'" style="height:'+Math.max(2,m[t]/mx*100)+'%" title="'+NAME[t]+': '+n2(m[t])+'"></i>'}).join('')+'</div><small>'+MN[+k.slice(5)-1]+'</small></div>'}).join('')+'</div><div class="lg"><span><i class="i1"></i>فواتير</span><span><i class="i2"></i>مرتجعات</span><span><i class="i3"></i>مدفوع</span></div>'+(bodyOnly?'':'</div>')}
 function homeChart(){var L=[['debt','أكبر 5 مديونيات'],['months','حركة آخر 6 شهور']],months=chartMode==='months';
@@ -1615,7 +1616,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='6.0.0',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='6.0.1',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -1678,7 +1679,7 @@ function tourSet(t){return function(){dclose();alp.style.display='none';sp.style
 var TOUR=[
  ['#topbar','التنقل والإعدادات','التنقل بين القائمة الرئيسية وحركة يوم وإجمالي المديونية من الشريط اللي تحت على الموبايل أو القائمة الجانبية على الكمبيوتر، ومن فوق البحث العام والتنبيهات والمساعدة والإعدادات والخروج.',tourHome],
  ['#hStats','إجمالي المديونية والمتأخرات','الكارت الأخضر الكبير إجمالي اللي عليك للموردين، وحسابات أخرى سطر لوحده تحته، والمتأخرات مرة واحدة بس: اللي عدّى ميعاده ولسه ما اتدفعش.',tourHome],
- ['.dstats','كروت اليوم','فواتير اليوم ومرتجعات اليوم بيجمعوا اللي بتاريخ امبارح واللي بتاريخ النهاردة مع بعض، عشان الفواتير والمرتجعات بتتسجل بتاريخ امبارح والشركة المستثناة بتاريخ النهاردة. ودفعات اليوم دفع النهاردة بس، عشان الدفع بيتسجل في نفس اليوم. وتحت الكروت رسم الشهور ومتأخرات محتاجة متابعة وأحدث الحركات.',tourHome],
+ ['.dstats','كروت اليوم','فواتير اليوم ومرتجعات اليوم بيجمعوا اللي بتاريخ امبارح واللي بتاريخ النهاردة مع بعض، عشان الفواتير والمرتجعات بتتسجل بتاريخ امبارح والشركة المستثناة بتاريخ النهاردة. ودفعات اليوم دفع النهاردة بس، عشان الدفع بيتسجل في نفس اليوم. ورسم الشهور ومتأخرات محتاجة متابعة وأحدث الحركات بقوا في «كل التفاصيل» تحت تفاصيل الموردين.',tourHome],
  ['#hTable','قائمة الموردين','كل مورد في سطر: اللي عليه، المتأخرات، آخر فواتير، والرصيد الحالي. تدوس على أي سطر تفتح صفحة الحساب.',tourHome],
  ['#qaBar, #fabAdd','التسجيل السريع','على الكمبيوتر أزرار «+ فاتورة» و«+ دفع» و«+ مورد جديد» فوق القائمة، وعلى الموبايل زرار + اللي تحت بيفتح نفس الاختيارات. تختار الحساب وتكتب التاريخ والمبلغ.',tourHome],
  ['#homeSearch','البحث والفلتر والترتيب','اكتب اسم الحساب تبحث، وترتب بالقائمة، وتفلتر بالشرائح (الكل، متأخر، عليه رصيد، رصيد لصالحي)، وتختار مختصر أو كل التفاصيل، وجنبهم حفظ PDF.',tourHome],
@@ -1725,6 +1726,11 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'6.0.1',date:'19 ديسمبر 2026',summary:'تظبيطات صغيرة على الشكل وترتيب الصفحات، من غير تغيير الأدوات أو الحسابات أو المزامنة أو البيانات.',
+  minor:[
+  'القائمة الجانبية على الكمبيوتر بقت تتكبر وتتصغر بزرار واضح؛ وهي مصغرة الأيقونات بس اللي ظاهرة واسم الصيدلية فوق يفضل باين.',
+  'في القائمة الرئيسية، رسم الشهور ومتأخرات محتاجة متابعة وأحدث الحركات بقوا في «كل التفاصيل» تحت تفاصيل الموردين، والموردين يفضلوا هم الأساس والأولى.',
+  'كروت ملخص الموردين في إجمالي المديونية كاملة اتظبطت أحجامها ومسافاتها، واتعمل نفس التظبيط ومراجعة للشكل على نسخة الموبايل.']},
  {v:'6.0.0',date:'19 ديسمبر 2026',summary:'إصدار كبير لإصلاح المزامنة نهائيًا وحماية البيانات عند تبديل الأجهزة أو مسح التخزين، من غير تغيير الأدوات أو الحسابات أو البيانات.',
   major:[
   'الجهاز الجديد أو الفاضي أو اللي تخزينه اتمسح بيبدأ من البيانات الموجودة على Drive، وممنوع الفراغ أو نسخة أصغر تكتب فوق بيانات موجودة وتمسحها.',
@@ -1834,7 +1840,7 @@ function newCheck(){try{var k='pharmacy-seen-ver';if(localStorage.getItem(k)===A
 function guideHtml(){var G=[
  ['البداية','من القائمة الرئيسية اضغط «+ مورد جديد»، واكتب اسم المورد. لو عليك له فلوس من قبل، اكتبها كرصيد سابق واختار «عليّا له». حسابات تحت التصريف والمستلزمات ضيفها كـ «حساب أخرى».'],
  ['تسجيل فاتورة أو دفع','أسرع طريقة: على الكمبيوتر زرار «+ فاتورة» أو «+ دفع» من القائمة الرئيسية، وعلى الموبايل زرار + اللي تحت. تختار المورد وتكتب التاريخ والمبلغ والرقم، أو افتح حساب المورد وسجّل من الخانة اللي فوق. التاريخ بيفتح جاهز: الفاتورة والمرتجع على امبارح (والشركة اللي مفعّل لها «فواتيرها بتاريخ اليوم» من بيانات الحساب فواتيرها على النهاردة) والدفع على النهاردة. في خانة التاريخ تقدر تكتب 24 بس ليوم 24 من الشهر ده، وفي خانة المبلغ تقدر تكتب عملية زي 1200+350.'],
- ['كروت الرئيسية','كارت إجمالي المديونية الأخضر بيجمع اللي عليك للموردين، وحسابات أخرى سطر لوحده تحته، والمتأخرات مرة واحدة بس. وكروت اليوم تحتها: فواتير اليوم ومرتجعات اليوم بيجمعوا اللي بتاريخ امبارح واللي بتاريخ النهاردة، ودفعات اليوم دفع النهاردة بس. وتحت الكروت رسم فواتير ومرتجعات ودفع آخر 6 شهور، ومتأخرات محتاجة متابعة، وأحدث الحركات، وتدوس على أي سطر فيهم يفتح الحساب.'],
+ ['كروت الرئيسية','كارت إجمالي المديونية الأخضر بيجمع اللي عليك للموردين، وحسابات أخرى سطر لوحده تحته، والمتأخرات مرة واحدة بس. وكروت اليوم تحتها: فواتير اليوم ومرتجعات اليوم بيجمعوا اللي بتاريخ امبارح واللي بتاريخ النهاردة، ودفعات اليوم دفع النهاردة بس. وتفاصيل الموردين هي الأساس والأولى في الرئيسية؛ ورسم فواتير ومرتجعات ودفع آخر 6 شهور ومتأخرات محتاجة متابعة وأحدث الحركات بيظهروا في «كل التفاصيل» تحت الموردين، وتدوس على أي سطر فيهم يفتح الحساب.'],
  ['الإدخال السريع','جوه حساب المورد اضغط «إدخال سريع» عشان تسجل فواتير كتير مرة واحدة، أو تلصقها من Excel.'],
  ['المتأخرات ومدة السداد','مدة السداد بتتحدد لكل مورد من «بيانات الحساب» ← مدة السداد، بالأيام أو بالأسابيع. بالأيام: ميعاد دفع كل فاتورة هو تاريخها + عدد الأيام. بالأسابيع: فواتير كل أسبوع (من الجمعة للخميس) ميعاد دفعها بعد عدد الأسابيع. اللي عدّى ميعاده ولسه ما اتدفعش بيظهر في المتأخرات باللون الأحمر.'],
  ['الرصيد الحالي'+hintH(TIP_B),'لو الرصيد بالسالب، يبقى ليك فلوس عند الحساب بدل ما يكون عليك.'],
@@ -2679,5 +2685,19 @@ if(_fab)_fab.onclick=function(e){e.stopPropagation();openSheet()};
 var _sheet=document.getElementById('actSheet');
 if(_sheet)_sheet.onclick=function(e){if(e.target===_sheet)closeSheet()};
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet()});
+/* 6.0.1: تصغير/تكبير القائمة الجانبية على الكمبيوتر، والاسم فوق يفضل ظاهر */
+var _railT=document.getElementById('railToggle');
+function applyRailMini(mini){
+ document.body.classList.toggle('railmini',!!mini);
+ if(_railT){_railT.setAttribute('aria-expanded',mini?'false':'true');
+  _railT.title=mini?'تكبير القائمة الجانبية':'تصغير القائمة الجانبية';
+  var lb=_railT.querySelector('span');if(lb)lb.textContent=mini?'تكبير القائمة':'تصغير القائمة'}
+ document.querySelectorAll('.railbtn[data-appnav]').forEach(function(b){
+  var t=b.querySelector('span:not(.rbadge)');if(t&&t.textContent.trim())b.title=t.textContent.trim()})}
+var _railMini=false;try{_railMini=localStorage.getItem('pharmacy-rail-mini')==='1'}catch(e){}
+applyRailMini(_railMini);
+if(_railT)_railT.onclick=function(e){e.stopPropagation();_railMini=!_railMini;
+ try{localStorage.setItem('pharmacy-rail-mini',_railMini?'1':'0')}catch(err){}
+ applyRailMini(_railMini)};
 paintRail();
 })();

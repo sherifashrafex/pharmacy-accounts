@@ -1394,3 +1394,58 @@ button.del.ed:hover{background:var(--gl);color:var(--gd)}
 .otherNote{display:flex;align-items:center;gap:8px}
 .otherNote .sic{width:30px;height:30px;border-radius:10px;background:color-mix(in srgb,#0e7c66 12%,transparent);color:#0e7c66}
 .otherNote .sic svg{width:17px;height:17px}
+
+/* ---------- 6.0.1: قائمة جانبية قابلة للتصغير + ترتيب الرئيسية + ملخص الموردين ---------- */
+.supHead{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
+.supHead h2{margin:0;font-size:19px}
+.dashExtra{margin-top:16px;margin-bottom:0}
+.supSummaryHead{margin:24px 0 12px;font-size:19px}
+.stats.supSummary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0 0 20px}
+.stats.supSummary .stat{min-height:108px;padding:18px 20px;justify-content:center;gap:4px}
+.stats.supSummary .stat b{font-size:26px;margin-top:2px}
+.ins.supCharts{gap:16px;margin:0 0 20px}
+.ins.supCharts .card{margin:0;min-width:0}
+@media (min-width:1101px){
+  .railbrandTxt{min-width:0}
+  .railbrand b,.railbrand small{white-space:normal;overflow-wrap:break-word}
+  .railtoggle{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.16)}
+  .railtoggle svg{transition:transform .25s ease}
+  body.railmini .railtoggle svg{transform:rotate(180deg)}
+  /* مصغرة: أيقونات بس، واسم الصيدلية فوق ظاهر وملفوف من غير قص */
+  body.railmini .rail{width:136px;padding-inline:12px}
+  body.railmini{padding-inline-start:136px}
+  body.railmini #dlg{padding-inline-start:calc(136px + 16px)}
+  body.railmini #setPanel,body.railmini #alPanel{left:calc(136px + (100vw - 136px)/2);max-width:calc(100vw - 136px - 48px)}
+  body.railmini .railbrand{flex-direction:column;align-items:center;text-align:center;gap:10px;padding-inline:2px}
+  body.railmini .railbrandTxt{min-width:0;max-width:100%}
+  body.railmini .railbrand b{white-space:normal;overflow-wrap:break-word;font-size:15.5px;line-height:1.45}
+  body.railmini .railbrand small{white-space:normal;overflow-wrap:break-word;font-size:11px;line-height:1.5}
+  body.railmini .railcap{display:none}
+  body.railmini .railbtn{justify-content:center;padding-inline:8px;position:relative}
+  body.railmini .railbtn>span:not(.rbadge){display:none}
+  body.railmini .railbtn .rbadge{position:absolute;top:6px;inset-inline-end:8px;margin:0}
+  body.railmini .railfoot{padding:12px 10px;text-align:center;align-items:center}
+  body.railmini .railfoot .rf-user{flex-direction:column;gap:6px;font-size:12.5px;line-height:1.5;overflow-wrap:break-word}
+  body.railmini .railfoot .rf-sync{flex-wrap:wrap;justify-content:center;font-size:11.5px;line-height:1.5}
+  body.railmini .railfoot .rf-sync button{margin-inline-start:0}
+  body.railmini .railfoot small{line-height:1.5}
+}
+@media (max-width:1100px){
+  .supHead h2{font-size:17px}
+  .dashExtra{margin-top:14px}
+  .supSummaryHead{margin:20px 0 10px;font-size:17px}
+  .stats.supSummary{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+  .stats.supSummary .stat{min-height:100px;padding:16px}
+  .stats.supSummary .stat b{font-size:22px}
+  .stats.supSummary .stat:last-child{grid-column:1/-1}
+  .ins.supCharts{grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:16px}
+  /* الشريط السفلي: الأسماء جوه مكانها من غير قص على الشاشات الضيقة */
+  .bbtn{min-width:0}
+  .bbtn span{max-width:100%;overflow-wrap:break-word}
+}
+@media (max-width:400px){
+  .bbtn{font-size:10.5px}
+  .bbtn span{min-height:27px}
+  .stats.supSummary .stat{padding:14px}
+  .stats.supSummary .stat b{font-size:20px}
+}
