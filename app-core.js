@@ -452,7 +452,6 @@ function dashHtml(kp){
   +card('c-inv','<path d="M6 2h12v20l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6"/>','فواتير اليوم',ti,'<span class="num">'+tiN+'</span> فاتورة')
   +card('c-pay','<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>','دفعات اليوم',tp,'<span class="num">'+tpN+'</span> دفعة')
   +card('c-ret','<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>','مرتجعات اليوم',mr,'<span class="num">'+mrN+'</span> مرتجع')
-  +card('c-late','<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>','متأخرات',kp.ar,kp.lateN?'<span class="num">'+kp.lateN+'</span> مورد متأخر':'مفيش متأخرات')
   +'</div>';
  var chart=monthChart(true);
  if(chart)h+='<div class="card dcard"><div class="dhead"><h2>شهور</h2><small>فواتير ومرتجعات ودفع آخر 6 شهور</small></div>'+chart+'</div>';
@@ -471,9 +470,9 @@ function renderHome(m){
  if(htab==='guide'){m.innerHTML=guideHtml();return}
  if(!db.accounts.length){m.innerHTML=welcomeHtml();return}
  var r=homeRows(hq,o),G=debtGroups(),T=o?G.oth:G.sup,X=fullMode,kp=o?null:kpiVals();
- var BL=o?'إجمالي المديونية (حسابات أخرى)':'إجمالي المديونية',SH='<div class="stats np" id="hStats"><div class="stat main">'+BL+'<b>'+fmt(T.b)+'</b><small>'+(o?'اللي عليك للحسابات الأخرى':'اللي عليك لكل الموردين')+'</small></div>';
+ var BL=o?'إجمالي المديونية (حسابات أخرى)':'إجمالي المديونية',SH='<div class="stats np" id="hStats"><div class="stat main"><span class="shead"><span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg></span>'+BL+'</span><b>'+fmt(T.b)+'</b><small>'+(o?'اللي عليك للحسابات الأخرى':'اللي عليك لكل الموردين')+'</small></div>';
  if(!o){
-  SH+='<div class="stat r">المتأخرات<b>'+fmt(kp.ar)+'</b><small>'+(kp.lateN?'<span class="num">'+kp.lateN+'</span> مورد متأخر':'مفيش موردين متأخرين')+'</small></div>';
+  SH+='<div class="stat r"><span class="shead"><span class="sic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>المتأخرات</span><b>'+fmt(kp.ar)+'</b><small>'+(kp.lateN?'<span class="num">'+kp.lateN+'</span> مورد متأخر':'مفيش موردين متأخرين')+'</small></div>';
   if(fullMode)SH+='<div class="stat">فواتير الشهر<b>'+fmt(kp.mi)+'</b></div><div class="stat">مدفوع الشهر<b>'+fmt(kp.mp)+'</b></div>';
  }
  SH+='</div>'+(o?'':'<div class="otherNote np">حسابات أخرى: <b>'+fmt(G.oth.b)+'</b></div>');
