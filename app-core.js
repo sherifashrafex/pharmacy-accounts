@@ -63,7 +63,7 @@ if(!FS){
   _tabHeld=true;
   try{if(localStorage.getItem(KEY)!==_stored){_tabHeld=false;localIssue('البيانات اتغيرت. اعمل تحديث قبل الكتابة.');return}}
   catch(e){_tabHeld=false;localIssue('التخزين غير متاح. الحفظ متوقف.');return}
-  if(_dirty)flushSave();else{localIssue('');if(db.accounts.some(function(a){return a.tx.some(function(t){return t.dateReview})})&&_stored&&_stored!==JSON.stringify(db))save()}
+  if(_dirty)flushSave();else{localIssue('');try{syncStartQuiet()}catch(e){}if(db.accounts.some(function(a){return a.tx.some(function(t){return t.dateReview})})&&_stored&&_stored!==JSON.stringify(db))save()}
   return new Promise(function(){});
  }).catch(function(){localIssue('ما قدرناش نأمّن الحفظ. اعمل تحديث أو افتح في Chrome.');});
  else localIssue('المتصفح لا يدعم الحفظ الآمن. افتح البرنامج في Chrome حديث.');
@@ -136,6 +136,7 @@ function tidyMarks(d){
  return d}
 function cleanDb(d){
  if(!d||typeof d!=='object'||!Array.isArray(d.accounts))return{accounts:[],sel:null};
+ delete d._ops;
  var ids={},accs=[];d.accounts.forEach(function(a){var c=cleanAcc(a,ids);if(c)accs.push(c)});d.accounts=accs;
  d.trash=(Array.isArray(d.trash)?d.trash:[]).map(function(x){
   if(!x||typeof x!=='object'||typeof x.ts!=='number')return null;
@@ -1577,7 +1578,7 @@ function setTerm(a,n,u){delete a.term;delete a.tu;n=parseInt(n,10);if(!(n>=1))n=
 function termFields(id,n,u){return '<div class="row" style="margin:0"><input class="en" id="'+id+'N" inputmode="numeric" maxlength="3" value="'+n+'" style="flex:1"><select id="'+id+'U" style="flex:1"><option value="d"'+(u==='d'?' selected':'')+'>يوم</option><option value="w"'+(u==='w'?' selected':'')+'>أسبوع</option></select></div><div class="ainfo" id="'+id+'H"></div>'}
 function termHint(id){var u=document.getElementById(id+'U'),h=document.getElementById(id+'H');if(u&&h)h.textContent=u.value==='d'?'ميعاد دفع كل فاتورة = تاريخها + عدد الأيام ده.':'الفواتير بتتجمّع كل أسبوع (من الجمعة للخميس)، وميعاد دفعها بعد عدد الأسابيع ده.'}
 function termRead(id){var n=parseInt(dig(document.getElementById(id+'N').value),10),u=document.getElementById(id+'U').value,mx=u==='d'?365:52;return(n>=1&&n<=mx)?{n:n,u:u}:null}
-var APPV='5.1.1',PMN={chq:'شيك (قديم)',trf:'تحويل'};
+var APPV='6.0.0',PMN={chq:'شيك (قديم)',trf:'تحويل'};
 function pmSync(){var p=document.getElementById('fPmW');if(!p)return;p.style.display=ftype==='pay'?'':'none'}
 function pmTxt(q){return q.pm?' <small>('+PMN[q.pm]+(q.chq?' بتاريخ '+esc(q.chq):'')+')</small>':''}
 function accInfoH(a){var p=[];if(a.phone)p.push('تليفون: <span class="num">'+esc(a.phone)+'</span>');if(a.rep)p.push('المندوب: '+esc(a.rep));if(!isO(a)&&(a.tu==='d'||a.term>1))p.push('السداد بعد '+termTxt(a));
@@ -1685,6 +1686,17 @@ function showAbout(){
 function showKeys(){var K=[['Ctrl + K','بحث عام في كل الحسابات والفواتير'],['Ctrl + S','حفظ الحركة اللي بتكتبها'],['Enter','ينقلك للخانة اللي بعدها، وفي آخر خانة بيحفظ'],['Alt + 1','القائمة الرئيسية'],['Alt + 2','حركة يوم'],['Alt + 3','إجمالي المديونية'],['Esc','يقفل أي نافذة مفتوحة'],['24','في خانة التاريخ: يوم 24 من الشهر الحالي'],['24/11','في خانة التاريخ: 24 نوفمبر من السنة الحالية'],['1200+350','في خانة المبلغ: البرنامج يحسبها لوحده']];
  dlg('اختصارات الكيبورد','<div class="tw"><table><tbody>'+K.map(function(k){return '<tr><th style="width:34%"><span class="kbd">'+k[0]+'</span></th><td>'+k[1]+'</td></tr>'}).join('')+'</tbody></table></div>',[['تمام','']])}
 var VERS=[
+ {v:'6.0.0',date:'19 ديسمبر 2026',summary:'إصدار كبير لإصلاح المزامنة نهائيًا وحماية البيانات عند تبديل الأجهزة أو مسح التخزين، من غير تغيير الأدوات أو الحسابات أو البيانات.',
+  major:[
+  'الجهاز الجديد أو الفاضي أو اللي تخزينه اتمسح بيبدأ من البيانات الموجودة على Drive، وممنوع الفراغ أو نسخة أصغر تكتب فوق بيانات موجودة وتمسحها.',
+  'المزامنة بالعمليات بقت محمية من أولها لآخرها: ترتيب سببي للعمليات، تعارضات معلنة وحلّها بيوصل للجهازين، عمليات معلقة ما تضيعش، وسجل العمليات ما يتمسحش بعد اللقطة.',
+  'لو البيانات اختلفت رغم وصول كل العمليات، البرنامج بيصالحها بإعادة العمليات من أساس ثابت، وقبل أي كتابة أصغر بتتحفظ نسخة احتياطية على Drive.'],
+  minor:[
+  'لو ذاكرة المزامنة اتمسحت، ترقيم العمليات بيكمل من سجل الجهاز بدل إعادة أرقام قديمة، وتعارض الترقيم بيتصلح بدل ما العملية تضيع.',
+  'مرآة بيانات فاضية أو تالفة أو قديمة ما تبعثش المحذوف ولا تمسح الموجود، وشكل «المستخدمين» القديم بيتقرأ عادي.',
+  'تبويب تاني مفتوح ما يزامنش فوق التبويب الأول، ودورة مزامنة قديمة بعد إيقاف أو إعادة تشغيل ما تكتبش بعد ما اتوقفت.',
+  'فجوة في سجل العمليات ما تتغطاش كأنها وصلت، والفرق الرقمي اللي بعد تعارض ما يتضاعفش عند الحل.',
+  'علامة المزامنة الداخلية ما تلوثش بيانات البرنامج ولا النسخ الاحتياطية ولا التصدير.']},
  {v:'5.1.1',items:[
   'إعادة تنسيق كاملة على الشكل الجديد: القوائم بقت من أدوات البرنامج الحقيقية — على الموبايل شريط تحت (القائمة الرئيسية، حركة يوم، +، إجمالي المديونية، الإعدادات) وزر + بيفتح ورقة بالأفعال السريعة، وعلى الكمبيوتر قائمة جانبية فيها الشاشات والأدوات كلها وحالة المزامنة والمستخدم تحت.',
   'اتصلح فتح الإعدادات من القوائم، والحالة النشطة بقت صح في كل شاشة، والمزامنة رجعت ظاهرة على الكمبيوتر بحالتها الحقيقية.',
@@ -1771,8 +1783,11 @@ var VERS=[
 function showNew(){
  var h='<div style="color:var(--mute);font-size:13px">الإصدار الحالي: <b class="num">'+esc(APPV)+'</b></div>';
  VERS.forEach(function(x){
-  h+='<h3 class="vh">الإصدار <span class="num">'+x.v+'</span>'+(x.v===APPV?' <span class="vcur">الحالي</span>':'')+'</h3>'
-    +'<ul class="newl">'+x.items.map(function(t){return '<li>'+t+'</li>'}).join('')+'</ul>';
+  h+='<h3 class="vh">الإصدار <span class="num">'+x.v+'</span>'+(x.date?' — '+esc(x.date):'')+(x.v===APPV?' <span class="vcur">الحالي</span>':'')+'</h3>';
+  if(x.summary)h+='<p class="vsum">'+esc(x.summary)+'</p>';
+  if(x.major&&x.major.length)h+='<h4 class="vsec">التغييرات والإصلاحات الكبيرة</h4><ul class="newl">'+x.major.map(function(t){return '<li>'+t+'</li>'}).join('')+'</ul>';
+  if(x.minor&&x.minor.length)h+='<h4 class="vsec">إصلاحات صغيرة</h4><ul class="newl">'+x.minor.map(function(t){return '<li>'+t+'</li>'}).join('')+'</ul>';
+  if(x.items&&x.items.length)h+='<ul class="newl">'+x.items.map(function(t){return '<li>'+t+'</li>'}).join('')+'</ul>';
  });
  dlg('قائمة إيه الجديد',h,[['تمام','']]);}
 function newCheck(){try{var k='pharmacy-seen-ver';if(localStorage.getItem(k)===APPV)return;localStorage.setItem(k,APPV);if(!localStorage.getItem('pharmacy-tour-v1'))return;if(dlgEl.style.display!=='flex')showNew()}catch(e){}}
@@ -2181,6 +2196,7 @@ function syncStartQuiet(){
  });
 }
 function syncStart(){
+ if(!_tabHeld&&!FS){try{localIssue('البرنامج مفتوح في تبويب تاني. المزامنة متوقفة هنا عشان ما تكتبش فوق بيانات التبويب الأول.')}catch(e){}return Promise.resolve(false)}
  if(!syncIsConfigured()||!syncIsOn()){syRender();return Promise.resolve(false)}
  return syncAccountNow().then(function(acc){
   if(!acc){syRender();return false}

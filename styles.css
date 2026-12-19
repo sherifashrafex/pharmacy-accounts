@@ -596,6 +596,8 @@ button.del.ed:hover{background:var(--gl);color:var(--g)}
 .newl{margin:0;padding-inline-start:20px;line-height:2;font-size:14px}
 .kbd{display:inline-block;font-family:Consolas,monospace;direction:ltr;background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:1px 8px;font-size:13px}
 .vh{margin:16px 0 2px;font-size:14px;color:var(--g)}
+.vsum{margin:4px 0 8px;line-height:1.9;font-size:14px}
+.vsec{margin:10px 0 2px;font-size:13px;color:var(--mute)}
 .vcur{display:inline-block;margin-inline-start:6px;padding:0 8px;border-radius:999px;background:var(--gl);font-size:11px;font-weight:700}
 .ainfo{width:100%;font-size:13px;color:var(--mute);line-height:1.7}
 .amemo{color:var(--ink);background:var(--gl);border-radius:8px;padding:3px 10px;margin-top:4px;display:inline-block;font-size:12.5px}
