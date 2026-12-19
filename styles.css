@@ -1390,3 +1390,7 @@ button.del.ed:hover{background:var(--gl);color:var(--gd)}
 .stat.main .sic{background:rgba(255,255,255,.18);color:#fff}
 .stat.r .sic{background:color-mix(in srgb,#dc2626 12%,transparent);color:#dc2626}
 @media (max-width:700px){.dstats .dstat:last-child{grid-column:1/-1}}
+
+.otherNote{display:flex;align-items:center;gap:8px}
+.otherNote .sic{width:30px;height:30px;border-radius:10px;background:color-mix(in srgb,#0e7c66 12%,transparent);color:#0e7c66}
+.otherNote .sic svg{width:17px;height:17px}
