@@ -1096,6 +1096,48 @@ body.locked .rail,body.locked .bottomnav{display:none!important}
   .prTools .seg button{flex:1}
   .prTools .f{min-width:0}
 }
+
+/* ---------- إصلاح تنسيق صناديق الموبايل (نفس 6.0.0) ----------
+   عرض الموبايل فقط: الكمبيوتر (>1100) ما يتغيرش. */
+@media (max-width:1100px){
+  /* أعمدة الشبكة ما تتمددش بمحتواها وتخرج بره الكارت */
+  .htool{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+  .htool>*{min-width:0}
+  .htool .searchSlot{min-width:0}
+  .htool #hs{min-width:0}
+  .htool .mseg{min-width:0}
+  .htool .mseg button{min-width:0;padding-inline:4px;white-space:nowrap}
+  .htool .printActions{justify-self:stretch;min-width:0}
+  .htool .printActions .pdfBtn{flex:1;min-width:0;padding-inline:8px;white-space:nowrap;text-decoration:none}
+  .htool .printActions .printMore{flex:none}
+}
+@media (max-width:700px){
+  html{scrollbar-width:none}
+  body::-webkit-scrollbar{width:0;height:0}
+  /* كارت واحد بس في شاشة الموردين: الأدوات على الخلفية والجدول هو الكارت */
+  .page>.card:has(>.htool){background:transparent;border:0;box-shadow:none;padding:0}
+  /* الفلاتر كلها في صف واحد متوازن */
+  .fchips{flex-wrap:nowrap}
+  .fchips button{flex:1 1 0;min-width:0;padding-inline:4px;font-size:12.5px;white-space:nowrap}
+  /* كارت المورد أخف من غير فراغ زيادة */
+  .tw tr{padding:10px 12px;gap:4px 12px}
+  .tw tbody td:first-child{font-size:15px}
+  /* الإجمالي مرة واحدة: العنوان سطر والقيم بليبلاتها سطر تحته */
+  #hTable tfoot tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:12px}
+  #hTable tfoot th{padding:0}
+  #hTable tfoot th:first-child{margin-inline-end:auto}
+  #hTable tfoot tr:has(>th:nth-child(5)) th:first-child{flex:1 1 100%;margin-inline-end:0}
+  #hTable tfoot tr:has(>th:nth-child(5)) th:nth-last-child(2)::before{content:'المتأخرات ';font-size:11.5px;font-weight:700;color:var(--mute)}
+  #hTable tfoot tr:has(>th:nth-child(5)) th:last-child::before{content:'الرصيد ';font-size:11.5px;font-weight:700;color:var(--mute)}
+  #hTable tfoot tr:has(>th:nth-child(9)) th:nth-child(3)::before{content:'فواتير ';font-size:11.5px;font-weight:700;color:var(--mute)}
+  #hTable tfoot tr:has(>th:nth-child(9)) th:nth-child(4)::before{content:'مرتجعات ';font-size:11.5px;font-weight:700;color:var(--mute)}
+  #hTable tfoot tr:has(>th:nth-child(9)) th:nth-child(5)::before{content:'دفع ';font-size:11.5px;font-weight:700;color:var(--mute)}
+  /* الشريط السفلي: ليبلات أريح من غير زحمة */
+  .bbtn{font-size:11px;gap:2px;padding-inline:0}
+  .bbtn span{max-width:none;min-height:28px;line-height:1.3}
+  .bbtn svg{width:21px;height:21px}
+  .bbtn.on svg{width:48px;height:27px;padding:3px 12px}
+}
 </style>
  <meta name="theme-color" content="#0b7a63" media="(prefers-color-scheme: light)">
  <meta name="theme-color" content="#0c1416" media="(prefers-color-scheme: dark)">
